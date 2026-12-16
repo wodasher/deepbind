@@ -1,0 +1,46 @@
+# Changelog
+
+## v1.0.0 — 2026-12-16
+
+First public release.
+
+### Added
+
+- Manual PvP macros for Deepwoken: each physical press of a trigger (for example Mouse 4 or Mouse 5)
+  runs at most one finite sequence of key and mouse events, only while the chosen Roblox window is in
+  front.
+- Macro editor with Tap, Press, Release, Click and Wait steps aimed at game actions, the macro's mantra
+  slot or a specific key, with total duration, resolved keys and validation.
+- Eight suggested macros (Roll Cancel, Uppercut, M1 Feint, Mantra Feint, M1 into Mantra,
+  M1 Mantra Cancel, Mayhem, Rising Star) in the "PvP" and "Silentheart" profiles. All start switched
+  off; their timings are starting values to adjust.
+- Game binds per profile: changing a bind (for example Dodge Q → E) updates every macro that uses it.
+- On-screen keyboard in your keyboard layout for choosing game binds, mantra slots and step keys:
+  press the key or click it on screen. Esc cancels and Backspace clears.
+- Rebind for triggers and global commands, including combinations such as Shift+Mouse 4, with
+  conflict detection and trigger transfer.
+- F8 pauses and resumes; F12 is an emergency stop that works everywhere and keeps macros off until
+  you turn them on again. Both can be rebound.
+- Test mode with simulated output: a five-button mouse drawing, an event log with timings and a
+  timeline. Preview runs a macro once even if it is switched off.
+- Settings → Input check: live counts of the keyboard and mouse-button events the hooks receive, and a
+  "Reconnect input hooks" button.
+- Tray icon that shows the state, with Show, Pause and Exit, and optional minimize to tray.
+- Profile import and export (JSON), with full validation; imported macros arrive switched off.
+- Automatic, atomic saving with a backup and recovery from a damaged config file.
+
+### Safety
+
+- Uses only public Windows APIs (low-level keyboard and mouse hooks and `SendInput`). No code
+  injection, memory access, drivers, screen reading, auto-parry, loops or autoclicker.
+- Always starts paused. A running sequence is cancelled when the game window loses focus, on pause,
+  emergency stop or exit, releasing only the keys Deepbind holds.
+- Keyboard auto-repeat, Deepbind's own events and keys sent by other software never start a macro.
+- Rebind only listens while Deepbind's window is in front. If the keyboard hook misses a key there,
+  the window still reads it, the hooks are reconnected and a warning is shown.
+
+### Known limitations
+
+- Not verified inside Roblox or Deepwoken, with every mouse model, or on multi-monitor and mixed-DPI
+  setups. Timings are not guaranteed.
+- If Roblox runs as administrator, Deepbind must too (Windows blocks input across privilege levels).
