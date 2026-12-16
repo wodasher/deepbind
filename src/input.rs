@@ -274,6 +274,7 @@ pub fn install_key_labels(labels: Vec<(u8, String)>) {
 impl Key {
     pub const Q: Key = Key(0x51);
     pub const E: Key = Key(0x45);
+    pub const F: Key = Key(0x46);
     pub const LCTRL: Key = Key(0xA2);
     pub const RCTRL: Key = Key(0xA3);
     pub const LSHIFT: Key = Key(0xA0);

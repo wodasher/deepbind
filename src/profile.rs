@@ -1,4 +1,4 @@
-//! Profiles, game binds, macros, the eight PvP templates, validation and
+//! Profiles, game binds, macros, the nine PvP templates, validation and
 //! resolution of macros into engine operations.
 //!
 //! A macro's *trigger* is the physical shortcut that starts it. Its steps
@@ -361,10 +361,11 @@ pub enum Template {
     M1MantraCancel,
     Mayhem,
     RisingStar,
+    RollParry,
 }
 
 impl Template {
-    pub const ALL: [Template; 8] = [
+    pub const ALL: [Template; 9] = [
         Template::RollCancel,
         Template::Uppercut,
         Template::M1Feint,
@@ -373,6 +374,7 @@ impl Template {
         Template::M1MantraCancel,
         Template::Mayhem,
         Template::RisingStar,
+        Template::RollParry,
     ];
 
     pub fn name(self) -> &'static str {
@@ -385,6 +387,7 @@ impl Template {
             Template::M1MantraCancel => "M1 Mantra Cancel",
             Template::Mayhem => "Mayhem",
             Template::RisingStar => "Rising Star",
+            Template::RollParry => "Roll Parry",
         }
     }
 
@@ -420,6 +423,9 @@ impl Template {
             Template::Mayhem => "Dodge, then Basic Attack at the start of the dodge.",
             Template::RisingStar => {
                 "Holds a literal Ctrl key (separate from your Crouch bind) while tapping Feint/Cancel, then releases it. Change the key in the Press and Release steps. The result depends on the abilities you have unlocked and on your character's state."
+            }
+            Template::RollParry => {
+                "Dodge, then taps a literal F key (parry/block) during the dodge. Change the key in the Tap step if your parry bind differs. The wait is a starting value: adjust it for your ping and weapon."
             }
         }
     }
@@ -464,6 +470,11 @@ impl Template {
                 Step::click(feint, h),
                 Step::wait(40),
                 Step::release(ctrl),
+            ],
+            Template::RollParry => vec![
+                Step::tap(dodge, h),
+                Step::wait(60),
+                Step::tap(Target::Key(Input::Key(Key::F)), h),
             ],
         }
     }

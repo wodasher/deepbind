@@ -1083,7 +1083,7 @@ impl App {
                     ui.label(weak(if copy_of.is_some() {
                         "The copy keeps the game binds and macros."
                     } else {
-                        "New profiles start with the suggested game binds and all eight macros switched off."
+                        "New profiles start with the suggested game binds and all nine macros switched off."
                     }));
                     let r = ui.add(egui::TextEdit::singleline(name).char_limit(profile::MAX_NAME_CHARS));
                     r.request_focus();

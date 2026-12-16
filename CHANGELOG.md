@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 — 2026-12-16
+
+### Added
+
+- Roll Parry template: Dodge, a short wait, then a tap of F (parry/block) during the dodge. It is
+  listed under "From template" in the Macros tab and included, switched off, in new profiles. Change
+  the key in the last step if your parry bind is not F; the 60 ms wait is a starting value.
+
 ## v1.0.0 — 2026-12-16
 
 First public release.
