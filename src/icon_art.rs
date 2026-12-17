@@ -2,9 +2,9 @@
 // with no dependencies so it can be included from the build script.
 
 /// Accent colour of the brand.
-pub const BRAND: [u8; 3] = [125, 248, 207];
-pub const BRAND_TOP: [u8; 3] = [31, 57, 78];
-pub const BRAND_BOTTOM: [u8; 3] = [10, 22, 38];
+pub const BRAND: [u8; 3] = [224, 144, 122];
+pub const BRAND_TOP: [u8; 3] = [46, 35, 34];
+pub const BRAND_BOTTOM: [u8; 3] = [12, 15, 18];
 
 /// Draws the tray icon in the current status colour with a contrasting glyph.
 /// Returns straight-alpha RGBA rows, top to bottom.
@@ -18,7 +18,7 @@ pub fn draw_icon(size: u32, bg: [u8; 3]) -> Vec<u8> {
     render_icon(size, bg, bg, fg)
 }
 
-/// Draws the brand icon with a mint glyph on a navy gradient.
+/// Draws the brand icon with a salmon glyph on the dark app palette.
 pub fn draw_brand_icon(size: u32) -> Vec<u8> {
     render_icon(size, BRAND_TOP, BRAND_BOTTOM, BRAND)
 }
