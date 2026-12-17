@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.1 — 2026-12-17
+
+### Changed
+
+- New geometric D app icon in the interface's salmon and dark graphite palette. The
+  notification-area icon uses the new shape and continues to show the current state by colour.
+- Updated the README screenshots for Macros, Game binds and Test mode.
+
 ## v1.2.0 — 2026-12-17
 
 ### Changed
