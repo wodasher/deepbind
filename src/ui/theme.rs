@@ -385,7 +385,7 @@ pub fn callout(ui: &mut Ui, color: Color32, add: impl FnOnce(&mut Ui)) {
         });
 }
 
-/// The app logo: the "DB" icon artwork, rendered once into a texture.
+/// The app logo, rendered once into a texture.
 pub fn logo(ui: &mut Ui, size: f32) {
     const PX: u32 = 128;
     let id = egui::Id::new("deepbind_logo_texture");

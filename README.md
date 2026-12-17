@@ -1,5 +1,7 @@
 # Deepbind
 
+<img src="docs/deepbind-icon.png" alt="Deepbind app icon" width="96" height="96">
+
 Deepbind is a Windows 11 (x64) desktop app for configuring and running **manual PvP macros** for
 Deepwoken (Roblox). Each physical press of a trigger, for example Mouse 4 or Mouse 5, runs **at most one
 finite sequence** of key and mouse events, and only while the Roblox window you picked is in front.
