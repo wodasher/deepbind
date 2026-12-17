@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.0 — 2026-12-17
+
+### Changed
+
+- New "glass" look: translucent cards, buttons and bars over a soft, coloured backdrop, with rounder
+  corners and light hairline borders. Colours follow a graphite and warm salmon palette.
+- New app icon: a "DB" monogram on a peach-to-rose gradient with a glossy highlight (window, top bar
+  and .exe). The notification-area icons still show the state colours.
+- README now has screenshots.
+
 ## v1.1.0 — 2026-12-16
 
 ### Added

@@ -10,9 +10,9 @@ use eframe::egui::{
     self, pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind,
 };
 
-const LIT: Color32 = Color32::from_rgb(45, 212, 191);
-const BODY: Color32 = Color32::from_rgb(36, 44, 56);
-const PART: Color32 = Color32::from_rgb(52, 63, 80);
+const LIT: Color32 = Color32::from_rgb(229, 162, 143);
+const BODY: Color32 = Color32::from_rgb(35, 39, 44);
+const PART: Color32 = Color32::from_rgb(52, 56, 63);
 
 /// Draws a mouse seen from above, with Mouse 4 / Mouse 5 on the left side.
 fn mouse_drawing(ui: &mut egui::Ui, pressed: [bool; 5]) {

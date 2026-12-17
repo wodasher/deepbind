@@ -600,12 +600,12 @@ impl App {
         egui::TopBottomPanel::top("top")
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
+                    .fill(theme::BAR)
                     .inner_margin(egui::Margin::symmetric(14, 10)),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    theme::logo(ui, 28.0);
+                    theme::logo(ui, 30.0);
                     ui.label(bold("Deepbind", 20.0).color(Color32::WHITE));
                     ui.add_space(14.0);
                     self.profile_controls(ui);
@@ -888,7 +888,7 @@ impl App {
         egui::TopBottomPanel::bottom("status")
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
+                    .fill(theme::BAR)
                     .inner_margin(egui::Margin::symmetric(14, 6)),
             )
             .show(ctx, |ui| {
@@ -1202,12 +1202,13 @@ impl eframe::App for App {
             self.changed();
         }
 
+        theme::paint_backdrop(ctx);
         self.top_bar(ctx);
         self.status_bar(ctx);
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(theme::PANEL)
+                    .fill(Color32::TRANSPARENT)
                     .inner_margin(egui::Margin::symmetric(14, 8)),
             )
             .show(ctx, |ui| {
@@ -1257,7 +1258,7 @@ pub fn main_entry() -> i32 {
     };
     crate::win32::install_keyboard_labels();
     let loaded = storage::load(&dir);
-    let icon = crate::icon::draw_icon(64, crate::icon::BRAND);
+    let icon = crate::icon::draw_brand_icon(64);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(instance::WINDOW_TITLE)

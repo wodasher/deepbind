@@ -8,6 +8,14 @@ finite sequence** of key and mouse events, and only while the Roblox window you 
 > current rules of the experience and of Roblox before using them. You are responsible for how you use
 > this tool.
 
+## Screenshots
+
+![Macros tab: macro list and the sequence editor](docs/screenshots/macros.png)
+
+![Game binds tab: actions and mantra slots](docs/screenshots/game-binds.png)
+
+![Test mode: simulated output with the mouse drawing](docs/screenshots/test-mode.png)
+
 ## What it does and does not do
 
 - It uses only public Windows APIs: low-level keyboard and mouse hooks (`WH_KEYBOARD_LL`,
@@ -135,6 +143,7 @@ version. Adjust them and check the result in Test mode. Tap and Click hold the k
 | M1 Mantra Cancel | — | Click Basic Attack → 120 ms → Tap mantra slot → 150 ms → Click Feint/Cancel |
 | Mayhem | — | Tap Dodge → 40 ms → Click Basic Attack |
 | Rising Star | — | Press Ctrl → 40 ms → Click Feint/Cancel → 40 ms → Release Ctrl |
+| Roll Parry | — | Tap Dodge → 60 ms → Tap F (parry/block) |
 
 The "PvP" profile contains the first six. "Silentheart" contains Roll Cancel, Uppercut, M1 Feint, Mayhem
 and Rising Star. Macros that use a mantra need a slot chosen in the editor before they can be switched

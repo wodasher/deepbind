@@ -41,7 +41,7 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 
 /// One BMP-format (DIB) icon image: header, BGRA rows bottom-up, AND mask.
 fn dib(size: u32) -> Vec<u8> {
-    let rgba = draw_icon(size, BRAND);
+    let rgba = draw_brand_icon(size);
     let mask_row = size.div_ceil(32) * 4;
     let mut out = Vec::new();
     let header: [u32; 10] = [

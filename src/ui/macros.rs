@@ -191,7 +191,7 @@ impl App {
                                         theme::BORDER
                                     },
                                 ))
-                                .corner_radius(8)
+                                .corner_radius(14)
                                 .inner_margin(Margin::symmetric(10, 8))
                                 .show(ui, |ui| {
                                     ui.set_width(ui.available_width());
