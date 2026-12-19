@@ -659,29 +659,47 @@ impl Profile {
         self.macros.iter_mut().find(|m| m.id == id)
     }
 
-    /// Macro (other than `except`) that already uses `hk` as trigger.
-    pub fn trigger_owner(&self, hk: Hotkey, except: u64) -> Option<&Macro> {
-        self.macros
+    /// Changes a macro's trigger and switch together. An enabled macro takes
+    /// precedence over other macros with the same trigger, which keep their binds.
+    pub fn set_macro_binding(
+        &mut self,
+        id: u64,
+        trigger: Option<Hotkey>,
+        enabled: bool,
+        globals: &GlobalHotkeys,
+    ) -> Result<Option<String>, String> {
+        let index = self
+            .macros
             .iter()
-            .find(|m| m.id != except && m.trigger == Some(hk))
-    }
-
-    /// Gives `hk` to macro `to`, removing it (and switching off) any other
-    /// macro of the profile that used it.
-    pub fn transfer_trigger(&mut self, hk: Option<Hotkey>, to: u64) {
-        if let Some(hk) = hk {
-            for m in self
-                .macros
-                .iter_mut()
-                .filter(|m| m.id != to && m.trigger == Some(hk))
-            {
-                m.trigger = None;
-                m.enabled = false;
+            .position(|m| m.id == id)
+            .ok_or("Macro no longer exists.")?;
+        let mut edited = self.macros[index].clone();
+        if let Some(hk) = trigger.filter(|_| enabled || trigger != edited.trigger) {
+            if let Some(command) = globals.conflict(hk) {
+                return Err(format!(
+                    "{} is reserved for the {command} hotkey.",
+                    hk.label()
+                ));
             }
         }
-        if let Some(m) = self.macro_by_id_mut(to) {
-            m.trigger = hk;
+        edited.trigger = trigger;
+        edited.enabled = enabled;
+        let mut replaced = None;
+        if enabled {
+            if let Some(error) = check_macro(self, &edited, globals).first_error() {
+                return Err(error);
+            }
+            for other in self
+                .macros
+                .iter_mut()
+                .filter(|m| m.id != id && m.enabled && m.trigger == trigger)
+            {
+                other.enabled = false;
+                replaced = Some(other.name.clone());
+            }
         }
+        self.macros[index] = edited;
+        Ok(replaced)
     }
 
     /// Copy with new ids.
@@ -925,12 +943,6 @@ pub fn check_macro(p: &Profile, m: &Macro, globals: &GlobalHotkeys) -> Check {
                     format!("Trigger {} conflicts with the {g} hotkey.", hk.label()),
                 ));
             }
-            if let Some(other) = p.trigger_owner(hk, m.id) {
-                check.issues.push(Issue::error(
-                    None,
-                    format!("Trigger {} is also used by \"{}\".", hk.label(), other.name),
-                ));
-            }
             if hk.input() == Input::MOUSE1 || hk.input() == Input::MOUSE2 {
                 check.issues.push(Issue::warning(
                     None,
@@ -993,6 +1005,7 @@ pub fn preview(m: &Macro, binds: &GameBinds) -> Result<ArmedMacro, Check> {
 
 /// Engine configuration for a profile: enabled macros that pass every check.
 pub fn engine_config(p: &Profile, globals: &GlobalHotkeys) -> EngineConfig {
+    let mut triggers = HashSet::new();
     EngineConfig {
         profile_id: p.id,
         macros: p
@@ -1000,6 +1013,7 @@ pub fn engine_config(p: &Profile, globals: &GlobalHotkeys) -> EngineConfig {
             .iter()
             .filter(|m| m.enabled)
             .filter_map(|m| arm(p, m, globals).ok())
+            .filter(|m| triggers.insert(m.trigger))
             .collect(),
         pause: globals.pause,
         emergency: globals.emergency,
@@ -1071,7 +1085,6 @@ pub fn data_errors(p: &Profile) -> Vec<String> {
     if p.macros.len() > MAX_MACROS {
         e.push(format!("More than {MAX_MACROS} macros."));
     }
-    let mut triggers = HashSet::new();
     for m in &p.macros {
         let n = if m.name.trim().is_empty() {
             "(unnamed)"
@@ -1114,14 +1127,6 @@ pub fn data_errors(p: &Profile) -> Vec<String> {
                 ));
             }
         }
-        if let Some(t) = m.trigger {
-            if !triggers.insert(t) {
-                e.push(format!(
-                    "Trigger {} is used by more than one macro.",
-                    t.label()
-                ));
-            }
-        }
     }
     e
 }
@@ -1142,7 +1147,6 @@ pub fn sanitize_profile(p: &mut Profile, globals: &GlobalHotkeys) -> Vec<String>
         ));
     }
     let mut ids = HashSet::new();
-    let mut triggers = HashSet::new();
     for m in &mut p.macros {
         if m.id == 0 || !ids.insert(m.id) {
             m.id = new_id();
@@ -1174,13 +1178,6 @@ pub fn sanitize_profile(p: &mut Profile, globals: &GlobalHotkeys) -> Vec<String>
                     t.label()
                 ));
                 m.trigger = None;
-            } else if !triggers.insert(t) {
-                notes.push(format!(
-                    "\"{}\": trigger {} was removed because another macro uses it.",
-                    m.name,
-                    t.label()
-                ));
-                m.trigger = None;
             }
         }
     }
@@ -1188,14 +1185,20 @@ pub fn sanitize_profile(p: &mut Profile, globals: &GlobalHotkeys) -> Vec<String>
     for m in &p.macros {
         reserve_ids_above(m.id);
     }
-    // Enabled macros that do not pass the checks are switched off.
+    // Keep the first valid enabled macro for each trigger in profile order.
     let snapshot = p.clone();
-    for m in &mut p.macros {
-        if m.enabled {
-            if let Some(err) = check_macro(&snapshot, m, globals).first_error() {
-                m.enabled = false;
-                notes.push(format!("\"{}\" was switched off: {err}", m.name));
-            }
+    let mut triggers = HashSet::new();
+    for m in p.macros.iter_mut().filter(|m| m.enabled) {
+        let error = check_macro(&snapshot, m, globals)
+            .first_error()
+            .or_else(|| {
+                let trigger = m.trigger?;
+                (!triggers.insert(trigger))
+                    .then(|| format!("another enabled macro uses {}.", trigger.label()))
+            });
+        if let Some(error) = error {
+            m.enabled = false;
+            notes.push(format!("\"{}\" was switched off: {error}", m.name));
         }
     }
     notes
@@ -1466,18 +1469,7 @@ mod tests {
     fn trigger_conflicts_and_warnings() {
         let mut p = pvp();
         let g = GlobalHotkeys::default();
-        let rc = by_name(&p, "Roll Cancel").id;
         let up = by_name(&p, "Uppercut").id;
-        // Duplicate trigger.
-        p.macro_by_id_mut(up).unwrap().trigger = Some(Hotkey::plain(Input::MOUSE4));
-        let c = check_macro(&p, p.macro_by_id(up).unwrap(), &g);
-        assert!(c.first_error().unwrap().contains("\"Roll Cancel\""));
-        // Transfer removes it from Roll Cancel and switches it off.
-        p.macro_by_id_mut(rc).unwrap().enabled = true;
-        p.transfer_trigger(Some(Hotkey::plain(Input::MOUSE4)), up);
-        assert_eq!(p.macro_by_id(rc).unwrap().trigger, None);
-        assert!(!p.macro_by_id(rc).unwrap().enabled);
-        assert!(!check_macro(&p, p.macro_by_id(up).unwrap(), &g).has_errors());
         // Global command conflicts (subset rule).
         p.macro_by_id_mut(up).unwrap().trigger = Hotkey::parse("Shift+F8");
         assert!(check_macro(&p, p.macro_by_id(up).unwrap(), &g)
@@ -1549,6 +1541,7 @@ mod tests {
     fn export_import_round_trip_disables_macros() {
         let mut p = pvp();
         p.macros[0].enabled = true;
+        p.macros[1].trigger = p.macros[0].trigger;
         p.binds.dodge = Some(Input::Key(Key::E));
         let json = export_profile(&p);
         let (q, notes) = import_profile(&json, &GlobalHotkeys::default(), &["PvP"]).unwrap();
@@ -1562,7 +1555,7 @@ mod tests {
             .macros
             .iter()
             .zip(&p.macros)
-            .all(|(a, b)| a.id != b.id && a.steps == b.steps));
+            .all(|(a, b)| a.id != b.id && a.steps == b.steps && a.trigger == b.trigger));
     }
 
     #[test]
@@ -1574,9 +1567,6 @@ mod tests {
         p.macros[0].steps[1].ms = 99_999;
         let err = import_profile(&export_profile(&p), &g, &[]).unwrap_err();
         assert!(err.contains("out of range"), "{err}");
-        let mut p = pvp();
-        p.macros[1].trigger = p.macros[0].trigger;
-        assert!(import_profile(&export_profile(&p), &g, &[]).is_err());
         let json = export_profile(&pvp()).replace("\"Mouse4\"", "\"Mouse9\"");
         assert!(import_profile(&json, &g, &[]).is_err());
         // Global conflicts are removed with a note, not rejected.
@@ -1593,7 +1583,9 @@ mod tests {
         let mut p = pvp();
         p.name = "   ".into();
         p.macros[0].steps[1].ms = 0; // wait below minimum
-        p.macros[1].trigger = p.macros[0].trigger; // duplicate
+        p.macros[0].enabled = true;
+        p.macros[1].enabled = true;
+        p.macros[1].trigger = p.macros[0].trigger;
         p.macros[2].mantra_slot = Some(42);
         p.macros[3].enabled = true; // no slot / trigger
         let dup_id = p.macros[0].id;
@@ -1601,7 +1593,9 @@ mod tests {
         let notes = sanitize_profile(&mut p, &g);
         assert_eq!(p.name, "Profile");
         assert_eq!(p.macros[0].steps[1].ms, WAIT_MIN_MS);
-        assert_eq!(p.macros[1].trigger, None);
+        assert_eq!(p.macros[1].trigger, p.macros[0].trigger);
+        assert!(p.macros[0].enabled);
+        assert!(!p.macros[1].enabled);
         assert_eq!(p.macros[2].mantra_slot, None);
         assert!(!p.macros[3].enabled);
         assert_ne!(p.macros[4].id, p.macros[0].id);

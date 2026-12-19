@@ -112,7 +112,7 @@ impl App {
             return;
         }
         if let Some(t) = m.trigger {
-            if globals.conflict(t).is_some() || p.trigger_owner(t, m.id).is_some() {
+            if globals.conflict(t).is_some() {
                 m.trigger = None;
             }
         }
@@ -324,7 +324,7 @@ impl App {
                 theme::card().show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     theme::section(ui, "Trigger");
-                    ui.label(weak("The physical shortcut that starts this macro. Combinations such as Shift + Mouse 4 work."));
+                    ui.label(weak("Macros can share a trigger. Switching one on switches the others with that trigger off."));
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         let text = if capturing_trigger {

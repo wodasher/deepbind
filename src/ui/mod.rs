@@ -72,29 +72,11 @@ struct PendingCapture {
 }
 
 enum Dialog {
-    Conflict {
-        macro_id: u64,
-        hotkey: Hotkey,
-        other: String,
-    },
-    NewProfile {
-        name: String,
-        copy_of: Option<u64>,
-    },
-    RenameProfile {
-        id: u64,
-        name: String,
-    },
-    DeleteProfile {
-        id: u64,
-    },
-    DeleteMacro {
-        id: u64,
-    },
-    Message {
-        title: String,
-        text: String,
-    },
+    NewProfile { name: String, copy_of: Option<u64> },
+    RenameProfile { id: u64, name: String },
+    DeleteProfile { id: u64 },
+    DeleteMacro { id: u64 },
+    Message { title: String, text: String },
 }
 
 struct Toast {
@@ -363,16 +345,11 @@ impl App {
             CaptureResult::Captured(hk) => Some(hk),
         };
         match pending.target {
-            CaptureTarget::Trigger(id) => match hk {
-                Some(hk) => self.assign_trigger(id, hk),
-                None => {
-                    if let Some(m) = self.cfg.active_mut().macro_by_id_mut(id) {
-                        m.trigger = None;
-                        m.enabled = false;
-                    }
-                    self.changed();
-                }
-            },
+            CaptureTarget::Trigger(id) => {
+                let on =
+                    hk.is_some() && self.cfg.active().macro_by_id(id).is_some_and(|m| m.enabled);
+                self.update_macro_binding(id, hk, on);
+            }
             CaptureTarget::Bind(a) => {
                 self.cfg
                     .active_mut()
@@ -429,75 +406,34 @@ impl App {
         }
     }
 
-    fn assign_trigger(&mut self, id: u64, hk: Hotkey) {
-        if let Some(g) = self.cfg.settings.hotkeys.conflict(hk) {
-            self.toast(
-                Level::Error,
-                format!(
-                    "{} is reserved for the {g} hotkey. Choose another trigger.",
-                    hk.label()
-                ),
-            );
-            return;
-        }
-        let p = self.cfg.active();
-        if let Some(other) = p.trigger_owner(hk, id) {
-            self.dialog = Some(Dialog::Conflict {
-                macro_id: id,
-                hotkey: hk,
-                other: other.name.clone(),
-            });
-            return;
-        }
-        if let Some(m) = self.cfg.active_mut().macro_by_id_mut(id) {
-            m.trigger = Some(hk);
-        }
-        self.changed();
-    }
-
-    /// Switches a macro on or off, refusing to switch on a macro that does
-    /// not pass its checks.
     fn set_enabled(&mut self, id: u64, on: bool) {
-        let globals = self.cfg.settings.hotkeys;
-        let p = self.cfg.active();
-        let Some(m) = p.macro_by_id(id) else { return };
-        if on {
-            if let Some(err) = profile::check_macro(p, m, &globals).first_error() {
-                let name = m.name.clone();
-                self.toast(
-                    Level::Warning,
-                    format!("\"{name}\" cannot be switched on: {err}"),
-                );
-                return;
-            }
+        if let Some(m) = self.cfg.active().macro_by_id(id) {
+            self.update_macro_binding(id, m.trigger, on);
         }
-        if let Some(m) = self.cfg.active_mut().macro_by_id_mut(id) {
-            m.enabled = on;
-        }
-        self.changed();
     }
 
-    /// Gives a plain side-button trigger to `choice` (or to nobody).
-    fn set_side_button(&mut self, input: Input, choice: Option<u64>) {
-        let hk = Hotkey::plain(input);
-        if self.cfg.settings.hotkeys.conflict(hk).is_some() {
-            self.toast(
-                Level::Error,
-                format!("{} is used by a global command.", input.label()),
-            );
-            return;
-        }
-        let p = self.cfg.active_mut();
-        match choice {
-            Some(id) => p.transfer_trigger(Some(hk), id),
-            None => {
-                for m in p.macros.iter_mut().filter(|m| m.trigger == Some(hk)) {
-                    m.trigger = None;
-                    m.enabled = false;
+    fn update_macro_binding(&mut self, id: u64, trigger: Option<Hotkey>, on: bool) -> bool {
+        let globals = self.cfg.settings.hotkeys;
+        match self
+            .cfg
+            .active_mut()
+            .set_macro_binding(id, trigger, on, &globals)
+        {
+            Ok(replaced) => {
+                if let Some(name) = replaced {
+                    self.toast(
+                        Level::Info,
+                        format!("\"{name}\" was switched off and kept its trigger."),
+                    );
                 }
+                self.changed();
+                true
+            }
+            Err(error) => {
+                self.toast(Level::Warning, error);
+                false
             }
         }
-        self.changed();
     }
 
     // -------------------------------------------------------- profiles
@@ -761,14 +697,18 @@ impl App {
     fn side_button(&mut self, ui: &mut egui::Ui, input: Input) {
         let hk = Hotkey::plain(input);
         let p = self.cfg.active();
+        let selection = ui.make_persistent_id(("side-selection", p.id, input.id()));
+        let preferred = ui.data(|data| data.get_temp::<u64>(selection));
         let current = p
             .macros
             .iter()
-            .find(|m| m.trigger == Some(hk))
+            .filter(|m| m.trigger == Some(hk))
+            .min_by_key(|m| (!m.enabled, Some(m.id) != preferred))
             .map(|m| (m.id, m.name.clone(), m.enabled));
         ui.label(bold(input.label(), 14.0).color(theme::ACCENT));
-        let mut choice = current.as_ref().map(|c| c.0);
-        let before = choice;
+        let before = current.as_ref().map(|c| c.0);
+        let mut choice = before;
+        let active = current.as_ref().is_some_and(|c| c.2);
         let text = match &current {
             Some((_, name, _)) => name.clone(),
             None => "Unassigned".to_string(),
@@ -777,7 +717,9 @@ impl App {
             .selected_text(text)
             .width(150.0)
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut choice, None, "Unassigned");
+                if active {
+                    ui.selectable_value(&mut choice, None, "Switch button off");
+                }
                 for m in &p.macros {
                     let label = if m.enabled {
                         m.name.clone()
@@ -788,16 +730,17 @@ impl App {
                 }
             })
             .response
-            .on_hover_text(format!(
-                "Macro started by {} ({}). Choosing another macro moves the binding to it.",
-                input.label(),
-                match input {
-                    Input::Mouse(b) => b.description(),
-                    _ => "",
-                }
-            ));
+            .on_hover_text("Choose a macro for this button. If the button is on, this switches to the chosen macro. Other macros keep their triggers.");
         if choice != before {
-            self.set_side_button(input, choice);
+            if let Some(id) = choice {
+                let on = active || p.macro_by_id(id).is_some_and(|m| m.enabled);
+                if self.update_macro_binding(id, Some(hk), on) {
+                    ui.data_mut(|data| data.insert_temp(selection, id));
+                }
+            } else if let Some(id) = before {
+                self.set_enabled(id, false);
+            }
+            return;
         }
         if let Some((id, _, enabled)) = current {
             let mut on = enabled;
@@ -964,7 +907,7 @@ impl App {
         }
     }
 
-    /// Message, conflict and confirmation dialogs. Returns whether the
+    /// Message and confirmation dialogs. Returns whether the
     /// dialog stays open.
     fn simple_dialog(&mut self, ctx: &egui::Context, dialog: &Dialog) -> bool {
         let mut keep = true;
@@ -979,44 +922,6 @@ impl App {
                     if ui.add(theme::primary("OK")).clicked() {
                         keep = false;
                     }
-                }
-                Dialog::Conflict {
-                    macro_id,
-                    hotkey,
-                    other,
-                } => {
-                    let name = self
-                        .cfg
-                        .active()
-                        .macro_by_id(*macro_id)
-                        .map(|m| m.name.clone())
-                        .unwrap_or_default();
-                    ui.heading("Shortcut already in use");
-                    ui.add_space(4.0);
-                    ui.label(format!(
-                        "{} already starts \"{other}\". One shortcut can start only one macro.",
-                        hotkey.label()
-                    ));
-                    ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add(theme::primary(&format!("Move it to \"{name}\"")))
-                            .on_hover_text(format!("\"{other}\" loses this trigger and is switched off."))
-                            .clicked()
-                        {
-                            let (id, hk) = (*macro_id, *hotkey);
-                            self.cfg.active_mut().transfer_trigger(Some(hk), id);
-                            self.changed();
-                            keep = false;
-                        }
-                        if ui.button("Choose another").clicked() {
-                            self.start_capture(CaptureTarget::Trigger(*macro_id));
-                            keep = false;
-                        }
-                        if ui.button("Cancel").clicked() {
-                            keep = false;
-                        }
-                    });
                 }
                 Dialog::NewProfile { .. } | Dialog::RenameProfile { .. } => {}
                 Dialog::DeleteProfile { id } => {
@@ -1064,7 +969,7 @@ impl App {
                 }
             }
         });
-        if modal.should_close() && !matches!(dialog, Dialog::Conflict { .. }) {
+        if modal.should_close() {
             keep = false;
         }
         keep

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.2 — 2026-12-19
+
+### Changed
+
+- Multiple macros in a profile can share the same shortcut. Turning one on switches the others off and keeps all their bindings.
+- Select a different macro in the Mouse 4 or Mouse 5 menu to switch an active button to that macro.
+- The Windows executable embeds the current salmon icon. Use the included `deepbind.ico` to refresh an existing shortcut in **Properties → Shortcut → Change Icon**.
+
 ## v1.2.1 — 2026-12-17
 
 ### Changed

@@ -46,6 +46,9 @@ and no extra DLLs: put it anywhere and double-click it. Windows SmartScreen may 
 unrecognised app because the exe is not code-signed. See [CHANGELOG.md](CHANGELOG.md) for what changed
 in each version.
 
+Windows shortcuts use the icon embedded in the current `deepbind.exe`. To refresh an existing
+shortcut, open **Properties → Shortcut → Change Icon** and select the updated executable.
+
 ## Build (PowerShell)
 
 Requirements:
@@ -110,9 +113,10 @@ non-elevated applications (UIPI). Run both at the same level.
   macro's mantra slot or a specific key. You can insert, reorder and remove steps. The editor shows the
   total duration, the resolved keys and the checks. **Rebind** waits until the button that opened it is
   released, captures combinations such as Shift+Mouse 4, and treats Esc as cancel and Backspace as
-  clear. Macros are suspended while it waits. If a trigger is already used, Deepbind names the other
-  macro and offers to move the trigger, which switches the other macro off. Shift+Mouse 4 never also
-  runs the Mouse 4 macro. "Also send the trigger to the game" (pass-through) is set per macro.
+  clear. Macros are suspended while it waits. Macros can share a trigger. Switching one on switches
+  off the other macros with that trigger and keeps their bindings. If Mouse 4 or Mouse 5 is already
+  on, selecting another valid macro in the top bar switches to it. Shift+Mouse 4 never also runs the
+  Mouse 4 macro. "Also send the trigger to the game" (pass-through) is set per macro.
 - **Game binds**: the keys the game receives, per profile. Changing one (for example Dodge Q → E)
   updates every macro that uses it, while triggers stay the same. Clicking a bind or mantra slot (or a
   step's specific key) opens an **on-screen keyboard** in your keyboard layout. Press the key, press
@@ -173,7 +177,7 @@ window.** The engine is a pure state machine, so these tests run its real logic.
 - Mouse 4 / Mouse 5, including the exact simulated output and timing of Roll Cancel and Uppercut, and
   Dodge rebound to E.
 - Modifiers and exact combo matching (Shift+Mouse 4 does not run the Mouse 4 macro).
-- Conflicts and trigger transfer, global hotkey rules, keyboard auto-repeat, and recursion through
+- Shared triggers and exclusive activation, global hotkey rules, keyboard auto-repeat, and recursion through
   Deepbind's own events.
 - Alt+Tab mid-sequence (Ctrl released, never resumed), F12 while Uppercut holds Ctrl, and the user
   already holding Ctrl.

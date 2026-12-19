@@ -291,26 +291,45 @@ fn mantra_macros_need_a_slot_before_they_can_run() {
 }
 
 #[test]
-fn trigger_conflicts_name_the_other_macro_and_can_be_transferred() {
+fn switching_macros_on_a_shared_trigger_keeps_both_bindings() {
     let mut p = pvp();
     let g = GlobalHotkeys::default();
     let (rc, up) = (p.macros[0].id, p.macros[1].id);
-    p.macro_by_id_mut(rc).unwrap().enabled = true;
-    let mouse4 = Hotkey::plain(Input::MOUSE4);
+    let mouse4 = Some(Hotkey::plain(Input::MOUSE4));
+    p.set_macro_binding(rc, mouse4, true, &g).unwrap();
+    p.set_macro_binding(up, mouse4, false, &g).unwrap();
+    assert!(p.macro_by_id(rc).unwrap().enabled);
+
+    let (mut e, mut h) = engine_for(&p, Mode::Test);
+    press(&mut e, &mut h, Input::MOUSE4);
+    run_to_end(&mut e, &mut h);
+    release(&mut e, &mut h, Input::MOUSE4);
+    assert_eq!(e.status(&h).test.runs[0].macro_name, "Roll Cancel");
+
     assert_eq!(
-        p.trigger_owner(mouse4, up).map(|m| m.name.as_str()),
+        p.set_macro_binding(up, mouse4, true, &g)
+            .unwrap()
+            .as_deref(),
         Some("Roll Cancel")
     );
-    p.transfer_trigger(Some(mouse4), up);
-    assert_eq!(p.macro_by_id(up).unwrap().trigger, Some(mouse4));
-    assert_eq!(p.macro_by_id(rc).unwrap().trigger, None);
     assert!(!p.macro_by_id(rc).unwrap().enabled);
-    // A global command can never be a macro trigger.
-    p.macro_by_id_mut(up).unwrap().trigger = Hotkey::parse("F12");
-    let err = profile::check_macro(&p, p.macro_by_id(up).unwrap(), &g)
-        .first_error()
-        .unwrap();
+    e.handle(Command::SetConfig(profile::engine_config(&p, &g)), &mut h);
+    press(&mut e, &mut h, Input::MOUSE4);
+    run_to_end(&mut e, &mut h);
+    release(&mut e, &mut h, Input::MOUSE4);
+    assert_eq!(e.status(&h).test.runs[0].macro_name, "Uppercut");
+
+    let err = p
+        .set_macro_binding(rc, Hotkey::parse("F12"), true, &g)
+        .unwrap_err();
     assert!(err.contains("Emergency stop"), "{err}");
+    assert!(p.macro_by_id(up).unwrap().enabled);
+    p.set_macro_binding(rc, p.macro_by_id(rc).unwrap().trigger, true, &g)
+        .unwrap();
+    assert_eq!(p.macro_by_id(rc).unwrap().trigger, mouse4);
+    assert_eq!(p.macro_by_id(up).unwrap().trigger, mouse4);
+    assert!(!p.macro_by_id(up).unwrap().enabled);
+    assert_eq!(profile::engine_config(&p, &g).macros[0].id, rc);
 }
 
 #[test]
@@ -323,6 +342,7 @@ fn persistence_round_trip_keeps_binds_switches_and_timings() {
         p.binds.dodge = Some(Input::Key(Key::E));
         p.macros[0].enabled = true;
         p.macros[0].steps[1].ms = 75;
+        p.macros[1].trigger = p.macros[0].trigger;
     }
     cfg.settings.first_run_done = true;
     storage::save(&dir, &cfg).unwrap();
