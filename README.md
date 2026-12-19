@@ -12,7 +12,9 @@ finite sequence** of key and mouse events, and only while the Roblox window you 
 
 ## Screenshots
 
-![Macros tab: macro list and the sequence editor](docs/screenshots/macros.png)
+In v1.2.2, Roll Cancel and Uppercut can share Mouse 4. In the example below, only Roll Cancel is enabled.
+
+![Macros tab: Roll Cancel and Uppercut share Mouse 4, with only Roll Cancel switched on](docs/screenshots/macros.png)
 
 ![Game binds tab: actions and mantra slots](docs/screenshots/game-binds.png)
 
