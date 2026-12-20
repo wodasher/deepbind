@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           # build.rs writes the icon to its OUT_DIR under target/.
-          ico=$(find target -path '*/release/build/deepbind-*/out/deepbind.ico' -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)
+          ico=$(find target -path '*/release/build/deepbind*/out/deepbind.ico' -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)
           echo "Icon: $ico"
           test -n "$ico"
           cp "$ico" deepbind.ico
