@@ -154,7 +154,7 @@ version. Adjust them and check the result in Test mode. Tap and Click hold the k
 | Roll Parry | — | Tap Dodge → 60 ms → Tap F (parry/block) |
 | Flow State | — | Tap Flow State |
 | Ankle Cutter | — | Tap Flow State → 80 ms → Press Crouch → 100 ms → Click Basic Attack → 40 ms → Release Crouch (while sprinting) |
-| Relentless Hunt | — | Tap Flow State → 80 ms → Tap Space → 50 ms → Click Basic Attack → 235 ms → Click Basic Attack → Tap Basic Attack |
+| Relentless Hunt | — | Tap Flow State → 80 ms → Tap Space → 50 ms → Click Basic Attack → 200 ms → Click Basic Attack → Tap Basic Attack → Tap Basic Attack |
 
 The "PvP" profile contains the first six. "Silentheart" contains Roll Cancel, Uppercut, M1 Feint, Mayhem,
 Rising Star, Flow State, Ankle Cutter and Relentless Hunt. Flow State is a Game binds action that starts

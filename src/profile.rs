@@ -470,7 +470,7 @@ impl Template {
                 "Special ground slash while sliding: activates Flow State, holds Crouch to slide, clicks Basic Attack during the slide, then releases Crouch. Use it while sprinting so Crouch starts a slide. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
             }
             Template::RelentlessHunt => {
-                "Gap closer from an aerial attack: activates Flow State, jumps with a literal Space key, clicks Basic Attack in the air (aerial attack), then presses Basic Attack twice more during it. Change the key in the Tap step if your jump bind differs. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
+                "Gap closer from an aerial attack: activates Flow State, jumps with a literal Space key, clicks Basic Attack in the air (aerial attack), then presses Basic Attack three more times during it. Change the key in the Tap step if your jump bind differs. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
             }
             Template::RollParry => {
                 "Dodge, then taps a literal F key (parry/block) during the dodge. Change the key in the Tap step if your parry bind differs. The wait is a starting value: adjust it for your ping and weapon."
@@ -549,8 +549,9 @@ impl Template {
                 Step::tap(Target::Key(Input::Key(Key::SPACE)), h),
                 Step::wait(50),
                 Step::click(m1, h),
-                Step::wait(235),
+                Step::wait(200),
                 Step::click(m1, h),
+                Step::tap(m1, h),
                 Step::tap(m1, h),
             ],
         }
@@ -840,6 +841,17 @@ fn previous_template_steps(t: Template) -> Vec<Vec<Step>> {
                 Step::click(m1, h),
                 Step::wait(120),
                 Step::click(m1, h),
+            ],
+            // First tested sequence.
+            vec![
+                Step::tap(Target::Action(Action::FlowState), h),
+                Step::wait(80),
+                Step::tap(Target::Key(Input::Key(Key::SPACE)), h),
+                Step::wait(50),
+                Step::click(m1, h),
+                Step::wait(235),
+                Step::click(m1, h),
+                Step::tap(m1, h),
             ],
         ],
         _ => Vec::new(),

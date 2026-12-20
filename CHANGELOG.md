@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- Relentless Hunt uses the sequence tested in game: Flow State → 80 ms → Space → 50 ms → Basic Attack → 235 ms → Basic Attack → Basic Attack. Unedited Relentless Hunt macros are updated on start.
+- Relentless Hunt uses the sequence tested in game: Flow State → 80 ms → Space → 50 ms → Basic Attack → 200 ms → Basic Attack → Basic Attack → Basic Attack. Unedited Relentless Hunt macros are updated on start.
 
 ## v1.2.6 — 2026-12-20
 
