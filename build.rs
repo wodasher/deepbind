@@ -109,8 +109,18 @@ fn rc_path(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
 
+/// Reports resources that could not be embedded: a warning normally, a build
+/// failure when DEEPBIND_REQUIRE_RESOURCES is set (release builds).
+fn missing_resources(msg: &str) {
+    if std::env::var_os("DEEPBIND_REQUIRE_RESOURCES").is_some() {
+        panic!("{msg}");
+    }
+    println!("cargo:warning={msg}");
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=DEEPBIND_REQUIRE_RESOURCES");
     println!("cargo:rerun-if-changed=src/icon_art.rs");
     println!("cargo:rerun-if-env-changed=WINDRES");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
@@ -167,8 +177,8 @@ END
     let env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     if env != "gnu" || arch != "x86_64" {
-        println!(
-            "cargo:warning=Resources (icon, manifest) are only embedded for x86_64 with the GNU toolchain."
+        missing_resources(
+            "Resources (icon, manifest) are only embedded for x86_64 with the GNU toolchain.",
         );
         return;
     }
@@ -193,7 +203,11 @@ END
             println!("cargo:rustc-link-arg-bins=-B{}/", rc_path(&over));
             println!("cargo:rustc-link-arg-bins={}", obj.display());
         }
-        Ok(s) => println!("cargo:warning=windres failed ({s}); deepbind.exe is built without icon and manifest."),
-        Err(e) => println!("cargo:warning=windres not found ({e}); deepbind.exe is built without icon and manifest."),
+        Ok(s) => missing_resources(&format!(
+            "windres failed ({s}); deepbind.exe is built without icon and manifest."
+        )),
+        Err(e) => missing_resources(&format!(
+            "windres not found ({e}); deepbind.exe is built without icon and manifest."
+        )),
     }
 }

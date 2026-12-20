@@ -10,21 +10,32 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      # The icon and manifest are embedded only with the GNU toolchain;
+      # fail the build instead of publishing an exe without them.
+      DEEPBIND_REQUIRE_RESOURCES: "1"
+      TARGET: x86_64-pc-windows-gnu
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
 
       - name: Test
-        run: cargo test --release
+        run: cargo test --release --target $env:TARGET
 
       - name: Build
-        run: cargo build --release
+        run: cargo build --release --target $env:TARGET
+
+      - name: Check the icon is embedded
+        shell: bash
+        run: objdump -h target/$TARGET/release/deepbind.exe | grep -q '\.rsrc'
 
       - name: Collect icon
         shell: bash
         run: |
-          ico=$(ls -t target/release/build/deepbind-*/out/deepbind.ico | head -n 1)
+          ico=$(ls -t target/$TARGET/release/build/deepbind-*/out/deepbind.ico | head -n 1)
           test -n "$ico"
           cp "$ico" deepbind.ico
 
@@ -43,7 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" target/release/deepbind.exe deepbind.ico \
+          gh release create "$GITHUB_REF_NAME" target/$TARGET/release/deepbind.exe deepbind.ico \
             --title "Deepbind $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --verify-tag

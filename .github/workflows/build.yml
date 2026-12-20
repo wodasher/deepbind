@@ -1,0 +1,36 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      # The icon and manifest are embedded only with the GNU toolchain;
+      # fail the build instead of publishing an exe without them.
+      DEEPBIND_REQUIRE_RESOURCES: "1"
+      TARGET: x86_64-pc-windows-gnu
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Test
+        run: cargo test --release --target $env:TARGET
+
+      - name: Build
+        run: cargo build --release --target $env:TARGET
+
+      - name: Check the icon is embedded
+        shell: bash
+        run: objdump -h target/$TARGET/release/deepbind.exe | grep -q '\.rsrc'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepbind
+          path: target/${{ env.TARGET }}/release/deepbind.exe
