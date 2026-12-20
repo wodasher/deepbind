@@ -152,9 +152,13 @@ version. Adjust them and check the result in Test mode. Tap and Click hold the k
 | Mayhem | — | Tap Dodge → 40 ms → Click Basic Attack |
 | Rising Star | — | Press Ctrl → 40 ms → Click Feint/Cancel → 40 ms → Release Ctrl |
 | Roll Parry | — | Tap Dodge → 60 ms → Tap F (parry/block) |
+| Flow State | — | Tap Flow State |
+| Ankle Cutter | — | Tap Dodge → 40 ms → Press Crouch → 40 ms → Click Basic Attack → 40 ms → Release Crouch |
+| Relentless Hunt | — | Tap Flow State → 80 ms → Tap Dodge → 40 ms → Click Basic Attack |
 
-The "PvP" profile contains the first six. "Silentheart" contains Roll Cancel, Uppercut, M1 Feint, Mayhem
-and Rising Star. Macros that use a mantra need a slot chosen in the editor before they can be switched
+The "PvP" profile contains the first six. "Silentheart" contains Roll Cancel, Uppercut, M1 Feint, Mayhem,
+Rising Star, Flow State, Ankle Cutter and Relentless Hunt. Flow State is a Game binds action that starts
+unbound: set its key before switching on a macro that uses it. Macros that use a mantra need a slot chosen in the editor before they can be switched
 on. Rising Star depends on the abilities you have unlocked and on your character's state.
 
 ## Data

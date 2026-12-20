@@ -47,14 +47,16 @@ pub enum Action {
     BasicAttack,
     Feint,
     Crouch,
+    FlowState,
 }
 
 impl Action {
-    pub const ALL: [Action; 4] = [
+    pub const ALL: [Action; 5] = [
         Action::Dodge,
         Action::BasicAttack,
         Action::Feint,
         Action::Crouch,
+        Action::FlowState,
     ];
 
     pub fn label(self) -> &'static str {
@@ -63,6 +65,7 @@ impl Action {
             Action::BasicAttack => "Basic Attack",
             Action::Feint => "Feint/Cancel",
             Action::Crouch => "Crouch",
+            Action::FlowState => "Flow State",
         }
     }
 }
@@ -75,6 +78,8 @@ pub struct GameBinds {
     pub basic_attack: Option<Input>,
     pub feint: Option<Input>,
     pub crouch: Option<Input>,
+    /// Silentheart's Flow State (unbound by default: set it to the game's key).
+    pub flow_state: Option<Input>,
     /// Mantra slots 1..=10 (index 0 = slot 1).
     pub mantras: [Option<Input>; MANTRA_SLOTS],
 }
@@ -87,6 +92,7 @@ impl Default for GameBinds {
             basic_attack: Some(Input::MOUSE1),
             feint: Some(Input::MOUSE2),
             crouch: Some(Input::Key(Key::LCTRL)),
+            flow_state: None,
             mantras: [
                 digit("1"),
                 digit("2"),
@@ -110,6 +116,7 @@ impl GameBinds {
             Action::BasicAttack => self.basic_attack,
             Action::Feint => self.feint,
             Action::Crouch => self.crouch,
+            Action::FlowState => self.flow_state,
         }
     }
 
@@ -119,6 +126,7 @@ impl GameBinds {
             Action::BasicAttack => self.basic_attack = v,
             Action::Feint => self.feint = v,
             Action::Crouch => self.crouch = v,
+            Action::FlowState => self.flow_state = v,
         }
     }
 
@@ -362,10 +370,13 @@ pub enum Template {
     Mayhem,
     RisingStar,
     RollParry,
+    FlowState,
+    AnkleCutter,
+    RelentlessHunt,
 }
 
 impl Template {
-    pub const ALL: [Template; 9] = [
+    pub const ALL: [Template; 12] = [
         Template::RollCancel,
         Template::Uppercut,
         Template::M1Feint,
@@ -375,6 +386,9 @@ impl Template {
         Template::Mayhem,
         Template::RisingStar,
         Template::RollParry,
+        Template::FlowState,
+        Template::AnkleCutter,
+        Template::RelentlessHunt,
     ];
 
     pub fn name(self) -> &'static str {
@@ -388,6 +402,9 @@ impl Template {
             Template::Mayhem => "Mayhem",
             Template::RisingStar => "Rising Star",
             Template::RollParry => "Roll Parry",
+            Template::FlowState => "Flow State",
+            Template::AnkleCutter => "Ankle Cutter",
+            Template::RelentlessHunt => "Relentless Hunt",
         }
     }
 
@@ -424,6 +441,15 @@ impl Template {
             Template::RisingStar => {
                 "Holds a literal Ctrl key (separate from your Crouch bind) while tapping Feint/Cancel, then releases it. Change the key in the Press and Release steps. The result depends on the abilities you have unlocked and on your character's state."
             }
+            Template::FlowState => {
+                "Taps the Flow State bind. Set its key in Game binds first (it starts unbound)."
+            }
+            Template::AnkleCutter => {
+                "Dodge, then holds Crouch and clicks Basic Attack during the dodge for the low sweep, then releases Crouch. The waits are starting values: adjust them for your ping and game version."
+            }
+            Template::RelentlessHunt => {
+                "Activates Flow State, then Dodge, then Basic Attack out of the dodge. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
+            }
             Template::RollParry => {
                 "Dodge, then taps a literal F key (parry/block) during the dodge. Change the key in the Tap step if your parry bind differs. The wait is a starting value: adjust it for your ping and weapon."
             }
@@ -435,6 +461,7 @@ impl Template {
         let m1 = Target::Action(Action::BasicAttack);
         let feint = Target::Action(Action::Feint);
         let crouch = Target::Action(Action::Crouch);
+        let flow = Target::Action(Action::FlowState);
         let mantra = Target::Mantra;
         let ctrl = Target::Key(Input::Key(Key::LCTRL));
         let h = DEFAULT_HOLD_MS;
@@ -475,6 +502,23 @@ impl Template {
                 Step::tap(dodge, h),
                 Step::wait(60),
                 Step::tap(Target::Key(Input::Key(Key::F)), h),
+            ],
+            Template::FlowState => vec![Step::tap(flow, h)],
+            Template::AnkleCutter => vec![
+                Step::tap(dodge, h),
+                Step::wait(40),
+                Step::press(crouch),
+                Step::wait(40),
+                Step::click(m1, h),
+                Step::wait(40),
+                Step::release(crouch),
+            ],
+            Template::RelentlessHunt => vec![
+                Step::tap(flow, h),
+                Step::wait(80),
+                Step::tap(dodge, h),
+                Step::wait(40),
+                Step::click(m1, h),
             ],
         }
     }
@@ -731,7 +775,16 @@ pub fn default_profiles() -> Vec<Profile> {
         ),
         Profile::new(
             "Silentheart",
-            &[RollCancel, Uppercut, M1Feint, Mayhem, RisingStar],
+            &[
+                RollCancel,
+                Uppercut,
+                M1Feint,
+                Mayhem,
+                RisingStar,
+                FlowState,
+                AnkleCutter,
+                RelentlessHunt,
+            ],
         ),
     ]
 }
@@ -1324,7 +1377,10 @@ mod tests {
                 "Uppercut",
                 "M1 Feint",
                 "Mayhem",
-                "Rising Star"
+                "Rising Star",
+                "Flow State",
+                "Ankle Cutter",
+                "Relentless Hunt"
             ]
         );
         for p in &ps {
@@ -1354,7 +1410,8 @@ mod tests {
 
     #[test]
     fn every_template_resolves_except_missing_mantra_slot() {
-        let binds = GameBinds::default();
+        let mut binds = GameBinds::default();
+        binds.flow_state = Some(Input::Key(Key::Z));
         for t in Template::ALL {
             let mut m = t.build();
             let c = check_sequence(&m, &binds);
@@ -1406,6 +1463,19 @@ mod tests {
         let ops = check_sequence(&m, &binds).ops.unwrap();
         assert_eq!(ops[0], Op::Down(Input::Key(Key::LCTRL)));
         assert!(m.notes.contains("abilities"));
+    }
+
+    #[test]
+    fn flow_state_needs_its_bind() {
+        let mut binds = GameBinds::default();
+        let m = Template::RelentlessHunt.build();
+        assert!(
+            check_sequence(&m, &binds).has_errors(),
+            "unbound by default"
+        );
+        binds.flow_state = Some(Input::Key(Key::Z));
+        let ops = check_sequence(&m, &binds).ops.unwrap();
+        assert_eq!(ops[0], Op::Down(Input::Key(Key::Z)));
     }
 
     #[test]

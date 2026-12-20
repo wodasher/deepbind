@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- New "Flow State" action in Game binds (unbound by default) that macro steps can use.
+- New macro templates for Silentheart: Flow State, Ankle Cutter and Relentless Hunt. New Silentheart profiles include them; existing profiles can add them from the template list.
+
 ## v1.2.2 — 2026-12-19
 
 ### Changed
