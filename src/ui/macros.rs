@@ -144,11 +144,15 @@ impl App {
                     }
                     ui.separator();
                     ui.label(weak("From a template"));
-                    for t in Template::ALL {
-                        if ui.button(t.name()).clicked() {
-                            self.add_macro(None, t.build());
-                            ui.close();
-                        }
+                    for group in Template::GROUPS {
+                        ui.menu_button(group, |ui| {
+                            for t in Template::ALL.into_iter().filter(|t| t.group() == group) {
+                                if ui.button(t.name()).clicked() {
+                                    self.add_macro(None, t.build());
+                                    ui.close();
+                                }
+                            }
+                        });
                     }
                 });
             });
@@ -691,16 +695,16 @@ mod tests {
     fn changing_a_held_key_updates_its_release() {
         let mut m = Template::RisingStar.build();
         let alt = Target::Key(Input::Key(Key::LALT));
-        set_step_target(&mut m, 0, alt);
-        assert_eq!(m.steps[0].target, Some(alt));
-        assert_eq!(m.steps[4].target, Some(alt));
+        set_step_target(&mut m, 2, alt);
+        assert_eq!(m.steps[2].target, Some(alt));
+        assert_eq!(m.steps[6].target, Some(alt));
         // And the other way round.
         let shift = Target::Key(Input::Key(Key::LSHIFT));
-        set_step_target(&mut m, 4, shift);
-        assert_eq!(m.steps[0].target, Some(shift));
+        set_step_target(&mut m, 6, shift);
+        assert_eq!(m.steps[2].target, Some(shift));
         // Taps are independent.
-        set_step_target(&mut m, 2, Target::Action(Action::Dodge));
-        assert_eq!(m.steps[2].target, Some(Target::Action(Action::Dodge)));
-        assert_eq!(m.steps[0].target, Some(shift));
+        set_step_target(&mut m, 4, Target::Action(Action::Dodge));
+        assert_eq!(m.steps[4].target, Some(Target::Action(Action::Dodge)));
+        assert_eq!(m.steps[2].target, Some(shift));
     }
 }

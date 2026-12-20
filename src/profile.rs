@@ -376,20 +376,40 @@ pub enum Template {
 }
 
 impl Template {
+    /// In menu order: grouped by `group()`.
     pub const ALL: [Template; 12] = [
         Template::RollCancel,
+        Template::RollParry,
         Template::Uppercut,
         Template::M1Feint,
         Template::MantraFeint,
         Template::M1IntoMantra,
         Template::M1MantraCancel,
+        Template::FlowState,
         Template::Mayhem,
         Template::RisingStar,
-        Template::RollParry,
-        Template::FlowState,
         Template::AnkleCutter,
         Template::RelentlessHunt,
     ];
+
+    /// Menu groups, in order.
+    pub const GROUPS: [&'static str; 3] = ["Movement & attacks", "Mantras", "Silentheart"];
+
+    pub fn group(self) -> &'static str {
+        match self {
+            Template::RollCancel | Template::RollParry | Template::Uppercut | Template::M1Feint => {
+                Self::GROUPS[0]
+            }
+            Template::MantraFeint | Template::M1IntoMantra | Template::M1MantraCancel => {
+                Self::GROUPS[1]
+            }
+            Template::FlowState
+            | Template::Mayhem
+            | Template::RisingStar
+            | Template::AnkleCutter
+            | Template::RelentlessHunt => Self::GROUPS[2],
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -437,9 +457,11 @@ impl Template {
             Template::M1MantraCancel => {
                 "Basic Attack, then the chosen mantra slot, then Feint/Cancel. The two waits are independent."
             }
-            Template::Mayhem => "Dodge, then Basic Attack at the start of the dodge.",
+            Template::Mayhem => {
+                "Activates Flow State, then Dodge, then Basic Attack at the start of the dodge. Set the Flow State key in Game binds first."
+            }
             Template::RisingStar => {
-                "Holds a literal Ctrl key (separate from your Crouch bind) while tapping Feint/Cancel, then releases it. Change the key in the Press and Release steps. The result depends on the abilities you have unlocked and on your character's state."
+                "Activates Flow State, then holds a literal Ctrl key (separate from your Crouch bind) while tapping Feint/Cancel, then releases it. Change the key in the Press and Release steps. Set the Flow State key in Game binds first. The result depends on the abilities you have unlocked and on your character's state."
             }
             Template::FlowState => {
                 "Taps the Flow State bind. Set its key in Game binds first (it starts unbound)."
@@ -490,8 +512,16 @@ impl Template {
                 Step::wait(150),
                 Step::click(feint, h),
             ],
-            Template::Mayhem => vec![Step::tap(dodge, h), Step::wait(40), Step::click(m1, h)],
+            Template::Mayhem => vec![
+                Step::tap(flow, h),
+                Step::wait(80),
+                Step::tap(dodge, h),
+                Step::wait(40),
+                Step::click(m1, h),
+            ],
             Template::RisingStar => vec![
+                Step::tap(flow, h),
+                Step::wait(80),
                 Step::press(ctrl),
                 Step::wait(40),
                 Step::click(feint, h),
@@ -1460,9 +1490,27 @@ mod tests {
             ..Default::default()
         };
         let m = Template::RisingStar.build();
+        let binds = GameBinds {
+            flow_state: Some(Input::Key(Key::F)),
+            ..binds
+        };
         let ops = check_sequence(&m, &binds).ops.unwrap();
-        assert_eq!(ops[0], Op::Down(Input::Key(Key::LCTRL)));
+        assert!(ops.contains(&Op::Down(Input::Key(Key::LCTRL))));
+        assert!(!ops.contains(&Op::Down(Input::Key(Key::Q))));
         assert!(m.notes.contains("abilities"));
+    }
+
+    #[test]
+    fn templates_are_listed_by_group() {
+        let groups: Vec<_> = Template::ALL.iter().map(|t| t.group()).collect();
+        let mut seen = Vec::new();
+        for g in &groups {
+            if seen.last() != Some(g) {
+                assert!(!seen.contains(g), "{g} is split in the menu");
+                seen.push(*g);
+            }
+        }
+        assert_eq!(seen, Template::GROUPS);
     }
 
     #[test]

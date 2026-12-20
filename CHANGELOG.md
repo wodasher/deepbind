@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The "+ New" template list is grouped into Movement & attacks, Mantras and Silentheart submenus.
+- Mayhem and Rising Star now start with Flow State. Existing macros keep their steps; use "Reset to template" to get the new sequence.
+
 ## v1.2.3 — 2026-12-20
 
 ### Added

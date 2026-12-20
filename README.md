@@ -149,8 +149,8 @@ version. Adjust them and check the result in Test mode. Tap and Click hold the k
 | Mantra Feint | — | Tap mantra slot → 150 ms → Click Feint/Cancel |
 | M1 into Mantra | — | Click Basic Attack → 120 ms → Tap mantra slot |
 | M1 Mantra Cancel | — | Click Basic Attack → 120 ms → Tap mantra slot → 150 ms → Click Feint/Cancel |
-| Mayhem | — | Tap Dodge → 40 ms → Click Basic Attack |
-| Rising Star | — | Press Ctrl → 40 ms → Click Feint/Cancel → 40 ms → Release Ctrl |
+| Mayhem | — | Tap Flow State → 80 ms → Tap Dodge → 40 ms → Click Basic Attack |
+| Rising Star | — | Tap Flow State → 80 ms → Press Ctrl → 40 ms → Click Feint/Cancel → 40 ms → Release Ctrl |
 | Roll Parry | — | Tap Dodge → 60 ms → Tap F (parry/block) |
 | Flow State | — | Tap Flow State |
 | Ankle Cutter | — | Tap Dodge → 40 ms → Press Crouch → 40 ms → Click Basic Attack → 40 ms → Release Crouch |
