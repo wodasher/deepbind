@@ -30,6 +30,13 @@ jobs:
         shell: bash
         run: objdump -h target/$TARGET/release/deepbind.exe | grep -q '\.rsrc'
 
+      - name: Find the icon (as the release does)
+        shell: bash
+        run: |
+          ico=$(find target -path '*/release/build/deepbind-*/out/deepbind.ico' -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)
+          echo "Icon: $ico"
+          test -n "$ico"
+
       - uses: actions/upload-artifact@v4
         with:
           name: deepbind

@@ -3,6 +3,13 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Re-run the release of an existing tag with this workflow (Actions tab →
+  # Release → Run workflow), e.g. after a failed release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, e.g. v1.2.4"
+        required: true
 
 permissions:
   contents: write
@@ -15,8 +22,11 @@ jobs:
       # fail the build instead of publishing an exe without them.
       DEEPBIND_REQUIRE_RESOURCES: "1"
       TARGET: x86_64-pc-windows-gnu
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -35,14 +45,16 @@ jobs:
       - name: Collect icon
         shell: bash
         run: |
-          ico=$(ls -t target/$TARGET/release/build/deepbind-*/out/deepbind.ico | head -n 1)
+          # build.rs writes the icon to its OUT_DIR under target/.
+          ico=$(find target -path '*/release/build/deepbind-*/out/deepbind.ico' -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)
+          echo "Icon: $ico"
           test -n "$ico"
           cp "$ico" deepbind.ico
 
       - name: Release notes from CHANGELOG
         shell: bash
         run: |
-          awk -v tag="${GITHUB_REF_NAME}" '
+          awk -v tag="$TAG" '
             index($0, "## " tag " ") == 1 { f = 1; next }
             /^## / { f = 0 }
             f
@@ -54,7 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" target/$TARGET/release/deepbind.exe deepbind.ico \
-            --title "Deepbind $GITHUB_REF_NAME" \
+          gh release create "$TAG" target/$TARGET/release/deepbind.exe deepbind.ico \
+            --title "Deepbind $TAG" \
             --notes-file notes.md \
             --verify-tag
