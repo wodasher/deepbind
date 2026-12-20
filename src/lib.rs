@@ -10,6 +10,7 @@ pub mod engine;
 pub mod input;
 pub mod profile;
 pub mod storage;
+pub mod update;
 #[cfg(windows)]
 pub mod ui;
 #[cfg(windows)]

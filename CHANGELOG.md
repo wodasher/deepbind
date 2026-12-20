@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.0 — 2026-12-20
+
+### Added
+
+- Automatic updates: on start, Deepbind checks the latest GitHub release, downloads and installs a newer `deepbind.exe`, and offers to restart. Turn it off or check by hand in **Settings & about → Updates**.
+
+### Fixed
+
+- Relentless Hunt uses the sequence tested in game: Flow State → 80 ms → Space → 50 ms → Basic Attack → 235 ms → Basic Attack → Basic Attack. Unedited Relentless Hunt macros are updated on start.
+
 ## v1.2.6 — 2026-12-20
 
 ### Fixed

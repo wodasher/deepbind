@@ -182,6 +182,9 @@ impl App {
                         self.changed();
                     }
                     ui.add_space(8.0);
+                    theme::section(ui, "Updates");
+                    self.update_controls(ui);
+                    ui.add_space(8.0);
                     theme::section(ui, "Data");
                     ui.label(weak("Profiles and settings are saved automatically (atomic write with a backup)."));
                     ui.add(

@@ -6,6 +6,7 @@
 //! never injects code.
 
 pub mod dialogs;
+pub mod http;
 pub mod instance;
 pub mod output;
 pub mod runtime;

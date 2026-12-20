@@ -154,12 +154,20 @@ version. Adjust them and check the result in Test mode. Tap and Click hold the k
 | Roll Parry | — | Tap Dodge → 60 ms → Tap F (parry/block) |
 | Flow State | — | Tap Flow State |
 | Ankle Cutter | — | Tap Flow State → 80 ms → Press Crouch → 100 ms → Click Basic Attack → 40 ms → Release Crouch (while sprinting) |
-| Relentless Hunt | — | Tap Flow State → 80 ms → Tap Space → 150 ms → Click Basic Attack → 120 ms → Click Basic Attack |
+| Relentless Hunt | — | Tap Flow State → 80 ms → Tap Space → 50 ms → Click Basic Attack → 235 ms → Click Basic Attack → Tap Basic Attack |
 
 The "PvP" profile contains the first six. "Silentheart" contains Roll Cancel, Uppercut, M1 Feint, Mayhem,
 Rising Star, Flow State, Ankle Cutter and Relentless Hunt. Flow State is a Game binds action that starts
 unbound: set its key before switching on a macro that uses it. Macros that use a mantra need a slot chosen in the editor before they can be switched
 on. Rising Star depends on the abilities you have unlocked and on your character's state.
+
+## Updates
+
+With **Settings & about → Updates → Update automatically** on (the default), Deepbind checks the
+latest release on GitHub when it starts. If it is newer, its `deepbind.exe` is downloaded and put in
+place of the running one (the old file is kept as `deepbind.exe.old` until the next start), and
+Deepbind offers to restart. **Check now** checks at any time. Profiles and settings are kept. Keep
+`deepbind.exe` in a folder you can write to (not `Program Files`), or the update cannot be installed.
 
 ## Data
 

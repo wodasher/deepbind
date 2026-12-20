@@ -19,6 +19,7 @@ use crate::storage::{self, Config};
 use crate::win32::runtime::{self, Runtime};
 use crate::win32::tray::{Tray, TrayLink};
 use crate::win32::window_list::{self, WindowInfo};
+use crate::update;
 use crate::win32::{dialogs, instance};
 use eframe::egui::{self, Align, Color32, Layout, RichText};
 use std::path::PathBuf;
@@ -77,6 +78,14 @@ enum Dialog {
     DeleteProfile { id: u64 },
     DeleteMacro { id: u64 },
     Message { title: String, text: String },
+    UpdateReady { version: String },
+}
+
+/// State of the automatic update check.
+enum UpdateState {
+    Idle,
+    Checking(std::sync::mpsc::Receiver<update::Outcome>),
+    Done(update::Outcome),
 }
 
 struct Toast {
@@ -110,6 +119,7 @@ pub struct App {
     applied_zoom: f32,
     /// Zoom slider value while it is being dragged (applied on release).
     zoom_drag: Option<i32>,
+    update: UpdateState,
     engine_dead: bool,
 }
 
@@ -162,6 +172,7 @@ impl App {
             first_run: !loaded.config.settings.first_run_done,
             applied_zoom: loaded.config.settings.zoom,
             zoom_drag: None,
+            update: UpdateState::Idle,
             cfg: loaded.config,
             runtime,
             _tray: tray,
@@ -198,6 +209,10 @@ impl App {
         }
         if loaded.first_start {
             app.changed();
+        }
+        update::remove_previous();
+        if app.cfg.settings.auto_update {
+            app.check_for_update(&cc.egui_ctx);
         }
         app.selected = app.cfg.active().macros.first().map(|m| m.id);
         app.refresh_windows();
@@ -309,6 +324,104 @@ impl App {
             self.selected = self.cfg.active().macros.first().map(|m| m.id);
             self.preview_macro = None;
             self.changed();
+        }
+    }
+
+    // ------------------------------------------------------------ updates
+
+    /// Checks GitHub in the background and installs a newer release.
+    fn check_for_update(&mut self, ctx: &egui::Context) {
+        if matches!(self.update, UpdateState::Checking(_)) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        let started = std::thread::Builder::new()
+            .name("update".into())
+            .spawn(move || {
+                let _ = tx.send(update::check_and_install());
+                ctx.request_repaint();
+            });
+        self.update = match started {
+            Ok(_) => UpdateState::Checking(rx),
+            Err(e) => UpdateState::Done(update::Outcome::Failed(e.to_string())),
+        };
+    }
+
+    fn pull_update(&mut self) {
+        let UpdateState::Checking(rx) = &self.update else {
+            return;
+        };
+        let outcome = match rx.try_recv() {
+            Ok(o) => o,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(_) => update::Outcome::Failed("the update check stopped".into()),
+        };
+        if let update::Outcome::Installed(v) = &outcome {
+            if self.dialog.is_none() {
+                self.dialog = Some(Dialog::UpdateReady { version: v.clone() });
+            } else {
+                self.toast(
+                    Level::Info,
+                    format!("Deepbind {v} is installed. Restart from Settings to use it."),
+                );
+            }
+        }
+        self.update = UpdateState::Done(outcome);
+    }
+
+    /// Starts the updated executable and closes this one.
+    fn restart_for_update(&mut self, ctx: &egui::Context) {
+        let started = std::env::current_exe()
+            .and_then(|exe| std::process::Command::new(exe).arg(instance::AFTER_UPDATE_ARG).spawn());
+        match started {
+            Ok(_) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Err(e) => self.toast(
+                Level::Warning,
+                format!("Deepbind could not be restarted ({e}). Close it and start it again."),
+            ),
+        }
+    }
+
+    /// Text and actions for the Settings tab.
+    pub(super) fn update_controls(&mut self, ui: &mut egui::Ui) {
+        let mut on = self.cfg.settings.auto_update;
+        if ui
+            .checkbox(&mut on, "Update automatically")
+            .on_hover_text(format!(
+                "On start, checks the releases of github.com/{} and installs a newer version. It is used after a restart.",
+                update::REPO
+            ))
+            .changed()
+        {
+            self.cfg.settings.auto_update = on;
+            self.changed();
+        }
+        ui.horizontal(|ui| {
+            let checking = matches!(self.update, UpdateState::Checking(_));
+            if ui
+                .add_enabled(!checking, egui::Button::new("Check now"))
+                .clicked()
+            {
+                self.check_for_update(ui.ctx());
+            }
+            let text = match &self.update {
+                UpdateState::Idle => format!("Version {}", env!("CARGO_PKG_VERSION")),
+                UpdateState::Checking(_) => "Checking…".to_string(),
+                UpdateState::Done(update::Outcome::UpToDate) => {
+                    format!("Version {} is the latest.", env!("CARGO_PKG_VERSION"))
+                }
+                UpdateState::Done(update::Outcome::Installed(v)) => {
+                    format!("Version {v} is installed.")
+                }
+                UpdateState::Done(update::Outcome::Failed(e)) => format!("Update failed: {e}"),
+            };
+            ui.label(text);
+        });
+        if let UpdateState::Done(update::Outcome::Installed(_)) = self.update {
+            if ui.add(theme::primary("Restart now")).clicked() {
+                self.restart_for_update(ui.ctx());
+            }
         }
     }
 
@@ -926,6 +1039,24 @@ impl App {
                         keep = false;
                     }
                 }
+                Dialog::UpdateReady { version } => {
+                    ui.heading("Update installed");
+                    ui.add_space(4.0);
+                    ui.label(format!(
+                        "Deepbind {version} was downloaded and installed. Restart to use it; \
+                         your profiles and settings are kept."
+                    ));
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.add(theme::primary("Restart now")).clicked() {
+                            self.restart_for_update(ctx);
+                            keep = false;
+                        }
+                        if ui.button("Later").clicked() {
+                            keep = false;
+                        }
+                    });
+                }
                 Dialog::NewProfile { .. } | Dialog::RenameProfile { .. } => {}
                 Dialog::DeleteProfile { id } => {
                     let name = self.cfg.profiles.iter().find(|p| p.id == *id).map(|p| p.name.clone());
@@ -1096,6 +1227,7 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pull_engine_state();
+        self.pull_update();
         // Before any widget reads the keyboard.
         self.take_window_keys(ctx);
 
@@ -1161,7 +1293,8 @@ pub fn main_entry() -> i32 {
     let dir = storage::default_dir();
     let log_dir = dir.display().to_string();
     install_panic_hook(dir.clone());
-    let Some(_guard) = instance::acquire() else {
+    let after_update = std::env::args().any(|a| a == instance::AFTER_UPDATE_ARG);
+    let Some(_guard) = instance::acquire(after_update) else {
         return 0;
     };
     crate::win32::install_keyboard_labels();

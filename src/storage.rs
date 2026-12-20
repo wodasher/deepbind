@@ -30,6 +30,8 @@ pub struct Settings {
     pub zoom: f32,
     /// List every visible window in the window picker, not only Roblox.
     pub show_all_windows: bool,
+    /// Check GitHub for a newer release on start and install it.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -41,6 +43,7 @@ impl Default for Settings {
             minimize_to_tray: true,
             zoom: 1.0,
             show_all_windows: false,
+            auto_update: true,
         }
     }
 }

@@ -470,7 +470,7 @@ impl Template {
                 "Special ground slash while sliding: activates Flow State, holds Crouch to slide, clicks Basic Attack during the slide, then releases Crouch. Use it while sprinting so Crouch starts a slide. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
             }
             Template::RelentlessHunt => {
-                "Gap closer from an aerial attack: activates Flow State, jumps with a literal Space key, clicks Basic Attack in the air (aerial attack), then clicks Basic Attack again during it. Change the key in the Tap step if your jump bind differs. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
+                "Gap closer from an aerial attack: activates Flow State, jumps with a literal Space key, clicks Basic Attack in the air (aerial attack), then presses Basic Attack twice more during it. Change the key in the Tap step if your jump bind differs. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
             }
             Template::RollParry => {
                 "Dodge, then taps a literal F key (parry/block) during the dodge. Change the key in the Tap step if your parry bind differs. The wait is a starting value: adjust it for your ping and weapon."
@@ -547,10 +547,11 @@ impl Template {
                 Step::tap(flow, h),
                 Step::wait(80),
                 Step::tap(Target::Key(Input::Key(Key::SPACE)), h),
-                Step::wait(150),
+                Step::wait(50),
                 Step::click(m1, h),
-                Step::wait(120),
+                Step::wait(235),
                 Step::click(m1, h),
+                Step::tap(m1, h),
             ],
         }
     }
@@ -800,7 +801,11 @@ fn previous_template_steps(t: Template) -> Vec<Vec<Step>> {
     let h = DEFAULT_HOLD_MS;
     match t {
         // Before v1.2.4: without Flow State.
-        Template::Mayhem => vec![vec![Step::tap(dodge, h), Step::wait(40), Step::click(m1, h)]],
+        Template::Mayhem => vec![vec![
+            Step::tap(dodge, h),
+            Step::wait(40),
+            Step::click(m1, h),
+        ]],
         Template::RisingStar => vec![vec![
             Step::press(ctrl),
             Step::wait(40),
@@ -808,7 +813,7 @@ fn previous_template_steps(t: Template) -> Vec<Vec<Step>> {
             Step::wait(40),
             Step::release(ctrl),
         ]],
-        // v1.2.3 to v1.2.5: guessed sequences.
+        // Guessed sequences of v1.2.3 to v1.2.6.
         Template::AnkleCutter => vec![vec![
             Step::tap(dodge, h),
             Step::wait(40),
@@ -818,13 +823,25 @@ fn previous_template_steps(t: Template) -> Vec<Vec<Step>> {
             Step::wait(40),
             Step::release(Target::Action(Action::Crouch)),
         ]],
-        Template::RelentlessHunt => vec![vec![
-            Step::tap(Target::Action(Action::FlowState), h),
-            Step::wait(80),
-            Step::tap(dodge, h),
-            Step::wait(40),
-            Step::click(m1, h),
-        ]],
+        Template::RelentlessHunt => vec![
+            vec![
+                Step::tap(Target::Action(Action::FlowState), h),
+                Step::wait(80),
+                Step::tap(dodge, h),
+                Step::wait(40),
+                Step::click(m1, h),
+            ],
+            // v1.2.6.
+            vec![
+                Step::tap(Target::Action(Action::FlowState), h),
+                Step::wait(80),
+                Step::tap(Target::Key(Input::Key(Key::SPACE)), h),
+                Step::wait(150),
+                Step::click(m1, h),
+                Step::wait(120),
+                Step::click(m1, h),
+            ],
+        ],
         _ => Vec::new(),
     }
 }
@@ -1569,13 +1586,23 @@ mod tests {
             }
         }
         // An edited old Rising Star is left alone.
-        let rs = p.macros.iter_mut().find(|m| m.name == "Rising Star").unwrap();
+        let rs = p
+            .macros
+            .iter_mut()
+            .find(|m| m.name == "Rising Star")
+            .unwrap();
         rs.steps[1] = Step::wait(50);
         let edited = rs.steps.clone();
         let notes = upgrade_templates(&mut p);
         assert_eq!(notes.len(), 3, "{notes:?}");
-        assert_eq!(by_name(&p, "Ankle Cutter").steps, Template::AnkleCutter.steps());
-        assert_eq!(by_name(&p, "Relentless Hunt").steps, Template::RelentlessHunt.steps());
+        assert_eq!(
+            by_name(&p, "Ankle Cutter").steps,
+            Template::AnkleCutter.steps()
+        );
+        assert_eq!(
+            by_name(&p, "Relentless Hunt").steps,
+            Template::RelentlessHunt.steps()
+        );
         assert_eq!(by_name(&p, "Mayhem").steps, Template::Mayhem.steps());
         assert_eq!(by_name(&p, "Rising Star").steps, edited);
         assert!(upgrade_templates(&mut p).is_empty(), "runs once");
