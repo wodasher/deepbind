@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Ankle Cutter now starts with Flow State and slides (Crouch while sprinting) before the ground slash, without the dodge.
+- Relentless Hunt is no longer the same as Mayhem: Flow State, jump (Space), aerial attack, then Basic Attack again for the gap closer.
+- Unedited Ankle Cutter and Relentless Hunt macros saved by earlier versions are updated on start.
+
 ## v1.2.5 — 2026-12-20
 
 ### Fixed

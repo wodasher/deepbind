@@ -467,10 +467,10 @@ impl Template {
                 "Taps the Flow State bind. Set its key in Game binds first (it starts unbound)."
             }
             Template::AnkleCutter => {
-                "Dodge, then holds Crouch and clicks Basic Attack during the dodge for the low sweep, then releases Crouch. The waits are starting values: adjust them for your ping and game version."
+                "Special ground slash while sliding: activates Flow State, holds Crouch to slide, clicks Basic Attack during the slide, then releases Crouch. Use it while sprinting so Crouch starts a slide. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
             }
             Template::RelentlessHunt => {
-                "Activates Flow State, then Dodge, then Basic Attack out of the dodge. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
+                "Gap closer from an aerial attack: activates Flow State, jumps with a literal Space key, clicks Basic Attack in the air (aerial attack), then clicks Basic Attack again during it. Change the key in the Tap step if your jump bind differs. Set the Flow State key in Game binds first. The waits are starting values: adjust them for your ping and game version."
             }
             Template::RollParry => {
                 "Dodge, then taps a literal F key (parry/block) during the dodge. Change the key in the Tap step if your parry bind differs. The wait is a starting value: adjust it for your ping and weapon."
@@ -535,10 +535,10 @@ impl Template {
             ],
             Template::FlowState => vec![Step::tap(flow, h)],
             Template::AnkleCutter => vec![
-                Step::tap(dodge, h),
-                Step::wait(40),
+                Step::tap(flow, h),
+                Step::wait(80),
                 Step::press(crouch),
-                Step::wait(40),
+                Step::wait(100),
                 Step::click(m1, h),
                 Step::wait(40),
                 Step::release(crouch),
@@ -546,8 +546,10 @@ impl Template {
             Template::RelentlessHunt => vec![
                 Step::tap(flow, h),
                 Step::wait(80),
-                Step::tap(dodge, h),
-                Step::wait(40),
+                Step::tap(Target::Key(Input::Key(Key::SPACE)), h),
+                Step::wait(150),
+                Step::click(m1, h),
+                Step::wait(120),
                 Step::click(m1, h),
             ],
         }
@@ -805,6 +807,23 @@ fn previous_template_steps(t: Template) -> Vec<Vec<Step>> {
             Step::click(feint, h),
             Step::wait(40),
             Step::release(ctrl),
+        ]],
+        // v1.2.3 to v1.2.5: guessed sequences.
+        Template::AnkleCutter => vec![vec![
+            Step::tap(dodge, h),
+            Step::wait(40),
+            Step::press(Target::Action(Action::Crouch)),
+            Step::wait(40),
+            Step::click(m1, h),
+            Step::wait(40),
+            Step::release(Target::Action(Action::Crouch)),
+        ]],
+        Template::RelentlessHunt => vec![vec![
+            Step::tap(Target::Action(Action::FlowState), h),
+            Step::wait(80),
+            Step::tap(dodge, h),
+            Step::wait(40),
+            Step::click(m1, h),
         ]],
         _ => Vec::new(),
     }
@@ -1554,10 +1573,21 @@ mod tests {
         rs.steps[1] = Step::wait(50);
         let edited = rs.steps.clone();
         let notes = upgrade_templates(&mut p);
-        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(notes.len(), 3, "{notes:?}");
+        assert_eq!(by_name(&p, "Ankle Cutter").steps, Template::AnkleCutter.steps());
+        assert_eq!(by_name(&p, "Relentless Hunt").steps, Template::RelentlessHunt.steps());
         assert_eq!(by_name(&p, "Mayhem").steps, Template::Mayhem.steps());
         assert_eq!(by_name(&p, "Rising Star").steps, edited);
         assert!(upgrade_templates(&mut p).is_empty(), "runs once");
+    }
+
+    #[test]
+    fn template_sequences_are_distinct() {
+        for (i, a) in Template::ALL.iter().enumerate() {
+            for b in &Template::ALL[i + 1..] {
+                assert_ne!(a.steps(), b.steps(), "{a:?} and {b:?}");
+            }
+        }
     }
 
     #[test]
