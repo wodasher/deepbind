@@ -120,6 +120,7 @@ impl Config {
                 p.id = profile::new_id();
                 ids.insert(p.id);
             }
+            notes.extend(profile::upgrade_templates(p));
             notes.extend(profile::sanitize_profile(p, &globals));
         }
         if !self

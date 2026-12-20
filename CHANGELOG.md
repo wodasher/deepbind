@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Mayhem and Rising Star macros saved by earlier versions now get Flow State on start, as long as their steps were never edited.
+- The Interface zoom slider applies the new zoom when you release the mouse button, instead of resizing the window under the pointer while dragging.
+
 ## v1.2.4 — 2026-12-20
 
 ### Changed

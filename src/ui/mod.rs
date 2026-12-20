@@ -108,6 +108,8 @@ pub struct App {
     windows: Vec<WindowInfo>,
     preview_macro: Option<u64>,
     applied_zoom: f32,
+    /// Zoom slider value while it is being dragged (applied on release).
+    zoom_drag: Option<i32>,
     engine_dead: bool,
 }
 
@@ -159,6 +161,7 @@ impl App {
             dir,
             first_run: !loaded.config.settings.first_run_done,
             applied_zoom: loaded.config.settings.zoom,
+            zoom_drag: None,
             cfg: loaded.config,
             runtime,
             _tray: tray,

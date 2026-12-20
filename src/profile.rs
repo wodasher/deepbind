@@ -788,6 +788,47 @@ impl Profile {
     }
 }
 
+/// Template sequences from earlier versions. A macro still exactly on one
+/// of them was never edited, so it gets the current template on load.
+fn previous_template_steps(t: Template) -> Vec<Vec<Step>> {
+    let dodge = Target::Action(Action::Dodge);
+    let m1 = Target::Action(Action::BasicAttack);
+    let feint = Target::Action(Action::Feint);
+    let ctrl = Target::Key(Input::Key(Key::LCTRL));
+    let h = DEFAULT_HOLD_MS;
+    match t {
+        // Before v1.2.4: without Flow State.
+        Template::Mayhem => vec![vec![Step::tap(dodge, h), Step::wait(40), Step::click(m1, h)]],
+        Template::RisingStar => vec![vec![
+            Step::press(ctrl),
+            Step::wait(40),
+            Step::click(feint, h),
+            Step::wait(40),
+            Step::release(ctrl),
+        ]],
+        _ => Vec::new(),
+    }
+}
+
+/// Brings unedited template macros up to date with their template.
+pub fn upgrade_templates(p: &mut Profile) -> Vec<String> {
+    let mut notes = Vec::new();
+    for m in &mut p.macros {
+        let Some(t) = m.template else { continue };
+        if previous_template_steps(t).contains(&m.steps) {
+            m.steps = t.steps();
+            m.notes = t.notes().to_string();
+            notes.push(format!(
+                "\"{}\" in profile \"{}\" was updated to the current {} template.",
+                m.name,
+                p.name,
+                t.name()
+            ));
+        }
+    }
+    notes
+}
+
 /// The two profiles created on first start (all macros off).
 pub fn default_profiles() -> Vec<Profile> {
     use Template::*;
@@ -1498,6 +1539,25 @@ mod tests {
         assert!(ops.contains(&Op::Down(Input::Key(Key::LCTRL))));
         assert!(!ops.contains(&Op::Down(Input::Key(Key::Q))));
         assert!(m.notes.contains("abilities"));
+    }
+
+    #[test]
+    fn unedited_old_templates_are_upgraded() {
+        let mut p = default_profiles().remove(1);
+        for m in &mut p.macros {
+            if let Some(old) = m.template.and_then(|t| previous_template_steps(t).pop()) {
+                m.steps = old;
+            }
+        }
+        // An edited old Rising Star is left alone.
+        let rs = p.macros.iter_mut().find(|m| m.name == "Rising Star").unwrap();
+        rs.steps[1] = Step::wait(50);
+        let edited = rs.steps.clone();
+        let notes = upgrade_templates(&mut p);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(by_name(&p, "Mayhem").steps, Template::Mayhem.steps());
+        assert_eq!(by_name(&p, "Rising Star").steps, edited);
+        assert!(upgrade_templates(&mut p).is_empty(), "runs once");
     }
 
     #[test]

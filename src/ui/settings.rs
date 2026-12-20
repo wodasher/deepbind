@@ -154,16 +154,27 @@ impl App {
                         .changed();
                     ui.horizontal(|ui| {
                         ui.label("Interface zoom");
-                        let mut pct = (s.zoom * 100.0).round() as i32;
+                        // While dragging, only the slider moves: zooming the
+                        // window under the pointer would move the slider too.
+                        let mut pct = self
+                            .zoom_drag
+                            .unwrap_or_else(|| (s.zoom * 100.0).round() as i32);
                         let lo = (storage::ZOOM_MIN * 100.0) as i32;
                         let hi = (storage::ZOOM_MAX * 100.0) as i32;
-                        if ui
+                        let r = ui
                             .add(egui::Slider::new(&mut pct, lo..=hi).step_by(10.0).suffix(" %"))
-                            .on_hover_text("On top of the Windows display scale. Ctrl + / Ctrl − also work.")
-                            .changed()
-                        {
-                            s.zoom = pct as f32 / 100.0;
-                            changed = true;
+                            .on_hover_text("Applied when you release the mouse button. On top of the Windows display scale. Ctrl + / Ctrl − also work.");
+                        if r.dragged() {
+                            self.zoom_drag = Some(pct);
+                        } else {
+                            let pending = self.zoom_drag.take();
+                            if r.changed() || pending.is_some() {
+                                let z = pct as f32 / 100.0;
+                                if (z - s.zoom).abs() > 0.001 {
+                                    s.zoom = z;
+                                    changed = true;
+                                }
+                            }
                         }
                     });
                     if changed {
