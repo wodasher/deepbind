@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## v1.2.4 — 2026-12-20
 
 ### Changed
 
+- The downloadable `deepbind.exe` has the Deepbind icon embedded again. Releases are now built with the toolchain that embeds it and fail if it is missing; `deepbind.ico` is attached to every release.
 - The "+ New" template list is grouped into Movement & attacks, Mantras and Silentheart submenus.
 - Mayhem and Rising Star now start with Flow State. Existing macros keep their steps; use "Reset to template" to get the new sequence.
 
