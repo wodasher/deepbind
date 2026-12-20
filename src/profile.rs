@@ -1411,7 +1411,7 @@ mod tests {
     #[test]
     fn every_template_resolves_except_missing_mantra_slot() {
         let mut binds = GameBinds::default();
-        binds.flow_state = Some(Input::Key(Key::Z));
+        binds.flow_state = Some(Input::Key(Key::F));
         for t in Template::ALL {
             let mut m = t.build();
             let c = check_sequence(&m, &binds);
@@ -1473,9 +1473,9 @@ mod tests {
             check_sequence(&m, &binds).has_errors(),
             "unbound by default"
         );
-        binds.flow_state = Some(Input::Key(Key::Z));
+        binds.flow_state = Some(Input::Key(Key::F));
         let ops = check_sequence(&m, &binds).ops.unwrap();
-        assert_eq!(ops[0], Op::Down(Input::Key(Key::Z)));
+        assert_eq!(ops[0], Op::Down(Input::Key(Key::F)));
     }
 
     #[test]
