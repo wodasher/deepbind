@@ -28,6 +28,7 @@ use theme::{bold, weak};
 
 const SAVE_DELAY: Duration = Duration::from_millis(600);
 const TOAST_TIME: Duration = Duration::from_secs(8);
+const ROBLOX_SCAN: Duration = Duration::from_secs(1);
 const MAX_IMPORT_BYTES: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,6 +121,8 @@ pub struct App {
     /// Zoom slider value while it is being dragged (applied on release).
     zoom_drag: Option<i32>,
     update: UpdateState,
+    /// Last scan for a Roblox window (automatic detection).
+    roblox_scan: Option<Instant>,
     engine_dead: bool,
 }
 
@@ -173,6 +176,7 @@ impl App {
             applied_zoom: loaded.config.settings.zoom,
             zoom_drag: None,
             update: UpdateState::Idle,
+            roblox_scan: None,
             cfg: loaded.config,
             runtime,
             _tray: tray,
@@ -262,6 +266,38 @@ impl App {
 
     fn refresh_windows(&mut self) {
         self.windows = window_list::list(self.cfg.settings.show_all_windows);
+    }
+
+    /// With automatic detection on: once a second while no game window is
+    /// selected, selects the Roblox window if there is exactly one and turns
+    /// macros on. A manual pause (F8) or switch-off is not undone while the
+    /// window stays selected, and an emergency stop is always respected.
+    fn auto_detect_roblox(&mut self, ctx: &egui::Context) {
+        if !self.cfg.settings.auto_roblox || self.engine_dead {
+            return;
+        }
+        ctx.request_repaint_after(ROBLOX_SCAN);
+        if self.status.target.is_some()
+            || self.roblox_scan.is_some_and(|t| t.elapsed() < ROBLOX_SCAN)
+        {
+            return;
+        }
+        self.roblox_scan = Some(Instant::now());
+        let found: Vec<_> = window_list::list(false)
+            .into_iter()
+            .filter(|w| w.is_roblox)
+            .collect();
+        let [w] = found.as_slice() else {
+            return;
+        };
+        self.runtime.send(Command::SetTarget(Some(w.target())));
+        if self.tab != Tab::Test && self.status.kind() != StatusKind::EmergencyStop {
+            self.set_mode(Mode::Live);
+            self.toast(Level::Info, "Roblox detected: macros are on.");
+        } else {
+            self.toast(Level::Info, "Roblox detected and selected.");
+        }
+        self.refresh_windows();
     }
 
     fn set_mode(&mut self, mode: Mode) {
@@ -1228,6 +1264,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pull_engine_state();
         self.pull_update();
+        self.auto_detect_roblox(ctx);
         // Before any widget reads the keyboard.
         self.take_window_keys(ctx);
 

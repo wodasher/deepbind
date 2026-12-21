@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Settings & about → Window → Detect Roblox automatically** (off by default): when a Roblox window appears and no game window is selected, Deepbind selects it and turns macros on. F8 and the switch still pause, an emergency stop (F12) is respected, and macros pause again when Roblox closes.
+
 ## v1.3.0 — 2026-12-20
 
 ### Added

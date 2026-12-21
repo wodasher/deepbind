@@ -161,6 +161,14 @@ Rising Star, Flow State, Ankle Cutter and Relentless Hunt. Flow State is a Game 
 unbound: set its key before switching on a macro that uses it. Macros that use a mantra need a slot chosen in the editor before they can be switched
 on. Rising Star depends on the abilities you have unlocked and on your character's state.
 
+## Detect Roblox automatically
+
+Off by default. With **Settings & about → Window → Detect Roblox automatically** on, you do not need
+to pick the game window: when a Roblox window appears and none is selected, Deepbind selects it and
+turns macros on. Pausing with F8 or the switch is not undone while Roblox stays open, an emergency
+stop (F12) keeps macros off, and when Roblox closes the selection is cleared and macros pause until
+it is detected again.
+
 ## Updates
 
 With **Settings & about → Updates → Update automatically** on (the default), Deepbind checks the

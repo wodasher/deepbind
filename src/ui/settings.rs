@@ -149,6 +149,10 @@ impl App {
                         .on_hover_text("When minimized, Deepbind hides its taskbar button; use the tray icon to show it.")
                         .changed();
                     changed |= ui
+                        .checkbox(&mut s.auto_roblox, "Detect Roblox automatically")
+                        .on_hover_text("When a Roblox window appears and no game window is selected, select it and turn macros on. F8 / the switch still pause, and an emergency stop (F12) is respected. Macros pause again when Roblox closes.")
+                        .changed();
+                    changed |= ui
                         .checkbox(&mut s.show_all_windows, "List all windows in the game-window picker")
                         .on_hover_text("For testing with another application, e.g. Notepad. Roblox windows are always listed.")
                         .changed();

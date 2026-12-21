@@ -32,6 +32,9 @@ pub struct Settings {
     pub show_all_windows: bool,
     /// Check GitHub for a newer release on start and install it.
     pub auto_update: bool,
+    /// Select the Roblox window by itself when one appears, and enable
+    /// macros at that moment.
+    pub auto_roblox: bool,
 }
 
 impl Default for Settings {
@@ -44,6 +47,7 @@ impl Default for Settings {
             zoom: 1.0,
             show_all_windows: false,
             auto_update: true,
+            auto_roblox: false,
         }
     }
 }
