@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Linux support** (x64), for Roblox running in Sober, on X11 and on Wayland through XWayland. It has the same macros, profiles, Test mode, tray icon and automatic updates as on Windows. Download `deepbind-linux-x86_64.tar.gz` and see [Linux](README.md#linux) in the README for the setup.
+
 ## v1.3.1 — 2026-12-21
 
 ### Added

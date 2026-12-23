@@ -1,12 +1,30 @@
 //! Automatic updates from the GitHub releases of the repository.
 //!
 //! On start (if enabled) Deepbind asks GitHub for the latest release. When
-//! its version is newer, the release's `deepbind.exe` is downloaded and put
-//! in place of the running executable, which is kept as `<name>.old` and
-//! deleted on the next start. The new version runs after a restart.
+//! its version is newer, the release's executable for this system is
+//! downloaded and put in place of the running one. On Windows the old file
+//! is kept as `<name>.old` and deleted on the next start. The new version
+//! runs after a restart.
+
+use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// GitHub repository the releases come from.
 pub const REPO: &str = "wodasher/deepbind";
+
+/// Name of the executable for this system in a release.
+pub const ASSET: &str = if cfg!(windows) {
+    "deepbind.exe"
+} else {
+    "deepbind-linux-x86_64"
+};
+
+/// Path of the running executable. Remembered from the first call, which
+/// has to come before an update: afterwards Linux reports the replaced file.
+pub fn exe_path() -> Option<PathBuf> {
+    static EXE: OnceLock<Option<PathBuf>> = OnceLock::new();
+    EXE.get_or_init(|| std::env::current_exe().ok()).clone()
+}
 
 /// `major.minor.patch` of a tag such as `v1.3.0`.
 pub fn parse_version(tag: &str) -> Option<(u32, u32, u32)> {
@@ -34,14 +52,14 @@ pub struct Release {
     pub exe_url: String,
 }
 
-/// Reads the GitHub "latest release" JSON. `None` if it has no `deepbind.exe`.
-pub fn parse_latest(json: &[u8]) -> Result<Option<Release>, String> {
+/// Reads the GitHub "latest release" JSON. `None` if it has no `asset`.
+pub fn parse_latest(json: &[u8], asset: &str) -> Result<Option<Release>, String> {
     let v: serde_json::Value = serde_json::from_slice(json).map_err(|e| e.to_string())?;
     let tag = v["tag_name"].as_str().ok_or("the release has no tag")?;
     let url = v["assets"].as_array().and_then(|assets| {
         assets
             .iter()
-            .find(|a| a["name"].as_str() == Some("deepbind.exe"))
+            .find(|a| a["name"].as_str() == Some(asset))
             .and_then(|a| a["browser_download_url"].as_str())
     });
     Ok(url.map(|u| Release {
@@ -59,15 +77,15 @@ pub enum Outcome {
     Failed(String),
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub use platform::{check_and_install, remove_previous};
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod platform {
     use super::*;
-    use crate::win32::http;
+    use crate::platform::http;
     use std::fs;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     fn sibling(exe: &Path, suffix: &str) -> PathBuf {
         let mut name = exe.file_name().unwrap_or_default().to_os_string();
@@ -77,7 +95,7 @@ mod platform {
 
     /// Deletes the executable replaced by the last update, if any.
     pub fn remove_previous() {
-        if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe) = exe_path() {
             let _ = fs::remove_file(sibling(&exe, ".old"));
             let _ = fs::remove_file(sibling(&exe, ".new"));
         }
@@ -101,15 +119,16 @@ mod platform {
                 ("X-GitHub-Api-Version", "2022-11-28"),
             ],
         )?;
-        let Some(release) = parse_latest(&json)? else {
+        let Some(release) = parse_latest(&json, ASSET)? else {
             return Ok(None);
         };
         if !is_newer(&release.version, env!("CARGO_PKG_VERSION")) {
             return Ok(None);
         }
         let bytes = http::get(&release.exe_url, &[("Accept", "application/octet-stream")])?;
-        if bytes.len() < 1024 * 1024 || !bytes.starts_with(b"MZ") {
-            return Err("the downloaded file is not a Windows executable".into());
+        let magic: &[u8] = if cfg!(windows) { b"MZ" } else { b"\x7fELF" };
+        if bytes.len() < 1024 * 1024 || !bytes.starts_with(magic) {
+            return Err("the downloaded file is not a Deepbind executable".into());
         }
         install(&bytes)?;
         Ok(Some(release.version))
@@ -118,9 +137,13 @@ mod platform {
     /// Puts `bytes` in place of the running executable. Windows allows
     /// renaming a running .exe, not overwriting it.
     fn install(bytes: &[u8]) -> Result<(), String> {
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let new = sibling(&exe, ".new");
-        let old = sibling(&exe, ".old");
+        let exe = exe_path().ok_or("the path of the running program is unknown")?;
+        replace(&exe, bytes)
+    }
+
+    pub(super) fn replace(exe: &Path, bytes: &[u8]) -> Result<(), String> {
+        let new = sibling(exe, ".new");
+        let old = sibling(exe, ".old");
         let denied = |e: std::io::Error| {
             format!(
                 "could not write next to {} ({e}). Move Deepbind to a folder you can write to, \
@@ -129,13 +152,25 @@ mod platform {
             )
         };
         fs::write(&new, bytes).map_err(denied)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&new, fs::Permissions::from_mode(0o755)).map_err(denied)?;
+        }
         let _ = fs::remove_file(&old);
-        if let Err(e) = fs::rename(&exe, &old) {
+        if !cfg!(windows) {
+            // Replaces a running executable in one step.
+            return fs::rename(&new, exe).map_err(|e| {
+                let _ = fs::remove_file(&new);
+                denied(e)
+            });
+        }
+        if let Err(e) = fs::rename(exe, &old) {
             let _ = fs::remove_file(&new);
             return Err(denied(e));
         }
-        if let Err(e) = fs::rename(&new, &exe) {
-            let _ = fs::rename(&old, &exe);
+        if let Err(e) = fs::rename(&new, exe) {
+            let _ = fs::rename(&old, exe);
             let _ = fs::remove_file(&new);
             return Err(denied(e));
         }
@@ -163,16 +198,41 @@ mod tests {
     fn latest_release_json_is_read() {
         let json = br#"{"tag_name":"v1.3.0","assets":[
             {"name":"deepbind.ico","browser_download_url":"https://x/ico"},
+            {"name":"deepbind-linux-x86_64.tar.gz","browser_download_url":"https://x/tar"},
+            {"name":"deepbind-linux-x86_64","browser_download_url":"https://x/linux"},
             {"name":"deepbind.exe","browser_download_url":"https://x/exe"}]}"#;
-        assert_eq!(
-            parse_latest(json).unwrap(),
-            Some(Release {
-                version: "1.3.0".into(),
-                exe_url: "https://x/exe".into()
-            })
-        );
+        for (asset, url) in [
+            ("deepbind.exe", "https://x/exe"),
+            ("deepbind-linux-x86_64", "https://x/linux"),
+        ] {
+            assert_eq!(
+                parse_latest(json, asset).unwrap(),
+                Some(Release {
+                    version: "1.3.0".into(),
+                    exe_url: url.into()
+                })
+            );
+        }
         let no_exe = br#"{"tag_name":"v1.3.0","assets":[]}"#;
-        assert_eq!(parse_latest(no_exe).unwrap(), None);
-        assert!(parse_latest(b"{}").is_err());
+        assert_eq!(parse_latest(no_exe, ASSET).unwrap(), None);
+        assert!(parse_latest(b"{}", ASSET).is_err());
+    }
+
+    #[cfg(any(windows, target_os = "linux"))]
+    #[test]
+    fn the_executable_is_replaced_in_place() {
+        let dir = std::env::temp_dir().join(format!("deepbind-update-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("deepbind");
+        std::fs::write(&exe, b"old").unwrap();
+        platform::replace(&exe, b"new").unwrap();
+        assert_eq!(std::fs::read(&exe).unwrap(), b"new");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&exe).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o755);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

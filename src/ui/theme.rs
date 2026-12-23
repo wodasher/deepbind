@@ -45,17 +45,47 @@ pub fn status_color(kind: StatusKind) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-/// Segoe UI from the Windows font folder, with egui's fonts as fallback.
-pub fn install_fonts(ctx: &egui::Context) {
-    let mut fonts = FontDefinitions::default();
+/// Regular and semibold interface font of the system.
+#[cfg(windows)]
+fn system_fonts() -> (Option<Vec<u8>>, Option<Vec<u8>>) {
     let dir = std::env::var_os("WINDIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| "C:\\Windows".into())
         .join("Fonts");
-    if let Ok(bytes) = std::fs::read(dir.join("segoeui.ttf")) {
+    let read = |name| std::fs::read(dir.join(name)).ok();
+    (read("segoeui.ttf"), read("seguisb.ttf"))
+}
+
+/// Regular and semibold interface font of the system.
+#[cfg(not(windows))]
+fn system_fonts() -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    // Usual places on Debian/Ubuntu, Fedora and Arch, best match first.
+    const FONTS: [(&str, &str); 8] = [
+        ("opentype/inter/Inter-Regular.otf", "opentype/inter/Inter-SemiBold.otf"),
+        ("truetype/noto/NotoSans-Regular.ttf", "truetype/noto/NotoSans-Bold.ttf"),
+        ("noto/NotoSans-Regular.ttf", "noto/NotoSans-Bold.ttf"),
+        ("google-noto/NotoSans-Regular.ttf", "google-noto/NotoSans-Bold.ttf"),
+        ("truetype/ubuntu/Ubuntu-R.ttf", "truetype/ubuntu/Ubuntu-B.ttf"),
+        ("truetype/dejavu/DejaVuSans.ttf", "truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ("dejavu-sans-fonts/DejaVuSans.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf"),
+        ("TTF/DejaVuSans.ttf", "TTF/DejaVuSans-Bold.ttf"),
+    ];
+    let read = |name| std::fs::read(std::path::Path::new("/usr/share/fonts").join(name)).ok();
+    FONTS
+        .into_iter()
+        .find_map(|(regular, bold)| Some((Some(read(regular)?), read(bold))))
+        .unwrap_or_default()
+}
+
+/// Segoe UI from the Windows font folder, or a common Linux interface font,
+/// with egui's fonts as fallback.
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = FontDefinitions::default();
+    let (regular, semibold) = system_fonts();
+    if let Some(bytes) = regular {
         fonts
             .font_data
-            .insert("segoe".into(), Arc::new(FontData::from_owned(bytes)));
+            .insert("system".into(), Arc::new(FontData::from_owned(bytes)));
         for family in [FontFamily::Proportional, FontFamily::Monospace] {
             if let Some(list) = fonts.families.get_mut(&family) {
                 let pos = if family == FontFamily::Proportional {
@@ -63,17 +93,17 @@ pub fn install_fonts(ctx: &egui::Context) {
                 } else {
                     list.len()
                 };
-                list.insert(pos, "segoe".into());
+                list.insert(pos, "system".into());
             }
         }
     }
     let mut bold = Vec::new();
-    if let Ok(bytes) = std::fs::read(dir.join("seguisb.ttf")) {
+    if let Some(bytes) = semibold {
         fonts.font_data.insert(
-            "segoe-semibold".into(),
+            "system-semibold".into(),
             Arc::new(FontData::from_owned(bytes)),
         );
-        bold.push("segoe-semibold".to_string());
+        bold.push("system-semibold".to_string());
     }
     bold.extend(
         fonts

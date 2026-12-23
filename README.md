@@ -2,7 +2,7 @@
 
 <img src="docs/deepbind-icon.png" alt="Deepbind app icon" width="96" height="96">
 
-Deepbind is a Windows 11 (x64) desktop app for configuring and running **manual PvP macros** for
+Deepbind is a desktop app for Windows 11 and Linux (x64) for configuring and running **manual PvP macros** for
 Deepwoken (Roblox). Each physical press of a trigger, for example Mouse 4 or Mouse 5, runs **at most one
 finite sequence** of key and mouse events, and only while the Roblox window you picked is in front.
 
@@ -22,9 +22,10 @@ In v1.2.2, Roll Cancel and Uppercut can share Mouse 4. In the example below, onl
 
 ## What it does and does not do
 
-- It uses only public Windows APIs: low-level keyboard and mouse hooks (`WH_KEYBOARD_LL`,
-  `WH_MOUSE_LL`) and `SendInput`.
-- It does **not** inject code into Roblox, read or write game memory, use drivers, touch network
+- It uses only public system interfaces. On Windows: low-level keyboard and mouse hooks
+  (`WH_KEYBOARD_LL`, `WH_MOUSE_LL`) and `SendInput`. On Linux: `evdev` to read the keyboard and mouse,
+  `uinput` to send keys and clicks, and X11 to see which window is in front.
+- It does **not** inject code into Roblox, read or write game memory, install drivers, touch network
   traffic, read the screen, detect opponents, parry automatically or run autonomous loops. It never
   stores what you type.
 - There is no autoclicker. For continuous attacks, use the game's "Hold to Attack" setting, if it is
@@ -48,10 +49,62 @@ and no extra DLLs: put it anywhere and double-click it. Windows SmartScreen may 
 unrecognised app because the exe is not code-signed. See [CHANGELOG.md](CHANGELOG.md) for what changed
 in each version.
 
+**Linux:** see [Linux](#linux) below.
+
 Windows shortcuts use the icon embedded in the current `deepbind.exe`. To refresh an existing
 shortcut, open **Properties → Shortcut → Change Icon** and select the updated executable.
 
-## Build (PowerShell)
+## Linux
+
+Deepbind works with Roblox running in [Sober](https://sober.vinegarhq.org), on X11 and on Wayland with
+XWayland (standard on GNOME, KDE Plasma, Sway and Hyprland).
+
+1. Download `deepbind-linux-x86_64.tar.gz` from the [Releases](../../releases) page and install it:
+
+   ```bash
+   tar xzf deepbind-linux-x86_64.tar.gz && ./deepbind-linux-x86_64/install.sh
+   ```
+
+   This copies Deepbind to `~/.local/bin`, adds it to the applications menu and asks for your password
+   once to allow input access. `install.sh --uninstall` removes it.
+2. **On Wayland**, make Sober use X11, because Wayland does not tell other programs which window is in
+   front. Close Sober, run this once and start it again:
+
+   ```bash
+   flatpak override --user --nosocket=wayland --socket=x11 org.vinegarhq.Sober
+   ```
+
+   To undo it, use the same command with `--socket=wayland`.
+
+If your game window is not recognised, switch on **Settings & about → Window → List all windows** and
+choose it by hand.
+
+**Input access.** Linux only lets administrators read keyboards and send input. `deepbind --setup-input`
+(run by the installer, or with the **Allow input access** button) installs the udev rule
+`/etc/udev/rules.d/70-deepbind.rules`, which allows it for the user logged in at the computer. Every
+program that user runs then has the same access, so any of them could read what you type. It needs a
+distribution with systemd-logind or elogind; elsewhere, add your user to the group that owns
+`/dev/input/event*` and give it access to `/dev/uinput`.
+
+**What is different from Windows**
+
+- To hide a trigger from the game, Deepbind takes over that mouse or keyboard while the game is in front
+  and passes everything else on through a virtual device. The change happens only while nothing is held
+  on the device, so the first press after switching to the game can still reach it. If pointer speed is
+  set per device on your desktop, give "Deepbind virtual mouse" the same setting, or switch on "Also send
+  the trigger to the game", which avoids the take-over.
+- Remappers such as keyd or input-remapper count as other software: keys they send do not start macros.
+- Triggers on touchpads and other devices with absolute positions work but cannot be hidden from the game.
+- GNOME needs the AppIndicator extension for the tray icon. Without a notification area, minimizing works
+  as for any other window.
+
+## Build (Linux)
+
+With Rust (stable) and a C compiler, `./build.sh` runs the lints and tests and creates the executable and
+the archive in `dist/`. `./build.sh --release-only` skips the checks. The interface loads libX11,
+libX11-xcb, libXcursor, libXi, libxkbcommon and libxkbcommon-x11 when it starts.
+
+## Build (Windows, PowerShell)
 
 Requirements:
 
@@ -172,14 +225,15 @@ it is detected again.
 ## Updates
 
 With **Settings & about → Updates → Update automatically** on (the default), Deepbind checks the
-latest release on GitHub when it starts. If it is newer, its `deepbind.exe` is downloaded and put in
-place of the running one (the old file is kept as `deepbind.exe.old` until the next start), and
-Deepbind offers to restart. **Check now** checks at any time. Profiles and settings are kept. Keep
+latest release on GitHub when it starts. If it is newer, the executable for your system is downloaded and put
+in place of the running one (on Windows the old file is kept as `deepbind.exe.old` until the next start),
+and Deepbind offers to restart. **Check now** checks at any time. Profiles and settings are kept. Keep
 `deepbind.exe` in a folder you can write to (not `Program Files`), or the update cannot be installed.
 
 ## Data
 
-- Settings and profiles: `%LOCALAPPDATA%\Deepbind\config.json`, saved automatically. Each save writes a
+- Settings and profiles: `%LOCALAPPDATA%\Deepbind\config.json` on Windows,
+  `~/.config/deepbind/config.json` on Linux, saved automatically. Each save writes a
   temporary file, flushes it, keeps the previous version as `config.json.bak` and then replaces the
   file.
 - A damaged file is kept as `config.corrupt-<time>.json`. Deepbind then loads the backup, or the
@@ -193,7 +247,7 @@ Deepbind offers to restart. **Check now** checks at any time. Profiles and setti
 
 ## Verification status
 
-**Automated tests: 89 tests (`cargo test`), all with simulated input, output, clock and foreground
+**Automated tests: over 100 tests (`cargo test`), all with simulated input, output, clock and foreground
 window.** The engine is a pure state machine, so these tests run its real logic. Coverage:
 
 - Mouse 4 / Mouse 5, including the exact simulated output and timing of Roll Cancel and Uppercut, and
@@ -208,7 +262,7 @@ window.** The engine is a pure state machine, so these tests run its real logic.
   held keys), the on-screen keyboard layout and key mapping, Preview of disabled macros, validation,
   import/export, persistence round trip and corruption recovery.
 
-**Checked on the development machine:**
+**Windows, checked on the development machine:**
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` and
   `cargo build --release` pass.
@@ -219,7 +273,7 @@ window.** The engine is a pure state machine, so these tests run its real logic.
 - In a test copy, a mantra slot was bound by clicking Z on the on-screen keyboard, and by a key sent
   straight to Deepbind's window (the path used when the hook misses a key). Cancel kept the old bind.
 
-**Not verified:**
+**Windows, not verified:**
 
 - Behaviour with a physical mouse, its side buttons and real key presses (the global hook path was not
   exercised with real input).
@@ -228,7 +282,19 @@ window.** The engine is a pure state machine, so these tests run its real logic.
 - Real-world timing accuracy under load.
 - The tray menu and minimize-to-tray behaviour, and multi-monitor or mixed-DPI setups.
 
-Three ignored tests exercise the real Win32 pieces (hooks, `SendInput` with F24, window list). Run them
+**Linux**, checked in a virtual machine (Ubuntu kernel, Xorg with openbox, emulated USB keyboard and mouse,
+a stand-in window as the game):
+
+- Hidden mouse and keyboard triggers, sequences and their order, F8, F12 in the middle of a sequence,
+  switching windows, Rebind, Test mode, French layout, layout change, unplugging a mouse with a button held, and
+  killing Deepbind in the middle of a sequence without a key staying down.
+- Permission setup, tray menu, minimize to tray, second start and closing.
+
+**Linux, not verified:** Sober and Roblox themselves, a real Wayland desktop, physical devices, and the
+password prompt of the **Allow input access** button.
+
+Ignored tests in `tests/linux_smoke.rs` and three in `tests/win32_smoke.rs` need a real desktop. The Windows
+ones exercise the real Win32 pieces (hooks, `SendInput` with F24, window list). Run them
 manually with:
 
 ```powershell

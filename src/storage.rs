@@ -1,4 +1,5 @@
-//! Persistent configuration in `%LOCALAPPDATA%\Deepbind\config.json`.
+//! Persistent configuration in `%LOCALAPPDATA%\Deepbind\config.json`
+//! (Windows) or `~/.config/deepbind/config.json` (Linux).
 //!
 //! Saving is atomic: the new content is written to a temporary file, flushed
 //! to disk and renamed over `config.json`; the previous version is kept as
@@ -26,7 +27,7 @@ pub struct Settings {
     /// The first-start explanation was acknowledged.
     pub first_run_done: bool,
     pub minimize_to_tray: bool,
-    /// Interface zoom on top of the Windows display scale.
+    /// Interface zoom on top of the system display scale.
     pub zoom: f32,
     /// List every visible window in the window picker, not only Roblox.
     pub show_all_windows: bool,
@@ -141,12 +142,31 @@ impl Config {
     }
 }
 
-/// `%LOCALAPPDATA%\Deepbind`.
+/// `%LOCALAPPDATA%\Deepbind`, or `$XDG_CONFIG_HOME/deepbind` on Linux.
 pub fn default_dir() -> PathBuf {
     // Optional override, e.g. for a portable copy or for testing.
     if let Some(dir) = std::env::var_os("DEEPBIND_DATA_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
+    platform_dir()
+}
+
+#[cfg(not(windows))]
+fn platform_dir() -> PathBuf {
+    // Relative XDG paths are invalid and must be ignored.
+    let absolute = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    absolute("XDG_CONFIG_HOME")
+        .or_else(|| absolute("HOME").map(|h| h.join(".config")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("deepbind")
+}
+
+#[cfg(windows)]
+fn platform_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .or_else(|| {

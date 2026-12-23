@@ -41,3 +41,26 @@ jobs:
         with:
           name: deepbind
           path: target/${{ env.TARGET }}/release/deepbind.exe
+
+  linux:
+    # The oldest supported Ubuntu, so that the executable also runs on
+    # distributions with an older glibc.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Package
+        run: packaging/linux/package.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepbind-linux
+          path: dist/

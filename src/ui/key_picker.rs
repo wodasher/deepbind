@@ -11,7 +11,7 @@ use super::{App, CaptureTarget};
 use crate::capture::{CaptureKind, CaptureResult};
 use crate::engine::Level;
 use crate::input::{Hotkey, Input, Key, Mods, MouseButton};
-use crate::win32::{self, runtime};
+use crate::platform::{self, runtime};
 use eframe::egui::{
     self, pos2, vec2, Align2, Color32, CornerRadius, FontFamily, FontId, Rect, Sense, Stroke,
     StrokeKind, WidgetInfo, WidgetType,
@@ -275,7 +275,7 @@ impl App {
                     if result.is_none() {
                         let mut chars = t.chars();
                         if let (Some(c), None) = (chars.next(), chars.next()) {
-                            result = win32::vk_for_char(c)
+                            result = platform::vk_for_char(c)
                                 .filter(|vk| is_punctuation_vk(*vk))
                                 .and_then(|vk| Key::from_vk(vk as u32))
                                 .map(|k| window_key_result(Input::Key(k), Mods::NONE, kind));
@@ -291,14 +291,24 @@ impl App {
         };
         // A key press reaches the window only after the hook was called, so
         // an unchanged count means the hook did not see it at all.
+        #[cfg(target_os = "linux")]
+        if runtime::keyboard_events_seen() == seen_at_start {
+            // Here both receive it at the same time; let the engine catch up.
+            std::thread::sleep(Duration::from_millis(20));
+        }
         let hook_missed = runtime::keyboard_events_seen() == seen_at_start;
         self.finish_capture_here(result);
         if hook_missed {
             self.runtime.repair_hooks();
             self.toast(
                 Level::Warning,
-                "The keyboard hook missed that key, so the window read it (hook reconnected). If \
-                 F8/F12 stop working, see Settings → Input check.",
+                if cfg!(windows) {
+                    "The keyboard hook missed that key, so the window read it (hook reconnected). If \
+                     F8/F12 stop working, see Settings → Input check."
+                } else {
+                    "Deepbind could not read that key from the keyboard, so the window read it. If \
+                     F8/F12 do not work, see Settings → Input check."
+                },
             );
         }
     }
@@ -503,7 +513,7 @@ fn keyboard(
                     }
                     Vk(vk, w) => (Some(vk), w, 1.0),
                     Tall(vk, w) => (Some(vk), w, 2.0),
-                    Sc(sc, w) => (win32::vk_for_scan_code(sc), w, 1.0),
+                    Sc(sc, w) => (platform::vk_for_scan_code(sc), w, 1.0),
                 };
                 let rect = Rect::from_min_size(
                     pos2(area.left() + x * unit, y),

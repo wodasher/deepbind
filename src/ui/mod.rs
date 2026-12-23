@@ -16,11 +16,11 @@ use crate::engine::{Command, EngineConfig, Level, Mode, Notice, Status, StatusKi
 use crate::input::{Hotkey, Input};
 use crate::profile::{self, Action, Profile, Template, MAX_PROFILES};
 use crate::storage::{self, Config};
-use crate::win32::runtime::{self, Runtime};
-use crate::win32::tray::{Tray, TrayLink};
-use crate::win32::window_list::{self, WindowInfo};
+use crate::platform::runtime::{self, Runtime};
+use crate::platform::tray::{Tray, TrayLink};
+use crate::platform::window_list::{self, WindowInfo};
+use crate::platform::{dialogs, instance};
 use crate::update;
-use crate::win32::{dialogs, instance};
 use eframe::egui::{self, Align, Color32, Layout, RichText};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -124,6 +124,18 @@ pub struct App {
     /// Last scan for a Roblox window (automatic detection).
     roblox_scan: Option<Instant>,
     engine_dead: bool,
+    /// The running permission setup, see `access_notice`.
+    #[cfg(target_os = "linux")]
+    input_setup: Option<std::process::Child>,
+}
+
+/// Shown after a window title. Some Linux windows have no process id.
+fn pid_text(pid: u32) -> String {
+    if pid == 0 {
+        String::new()
+    } else {
+        format!(" · PID {pid}")
+    }
 }
 
 fn initial_status() -> Status {
@@ -153,7 +165,12 @@ impl App {
         let own_window = {
             use raw_window_handle::{HasWindowHandle, RawWindowHandle};
             match cc.window_handle().map(|h| h.as_raw()) {
+                #[cfg(windows)]
                 Ok(RawWindowHandle::Win32(w)) => w.hwnd.get(),
+                #[cfg(target_os = "linux")]
+                Ok(RawWindowHandle::Xlib(w)) => w.window as isize,
+                #[cfg(target_os = "linux")]
+                Ok(RawWindowHandle::Xcb(w)) => w.window.get() as isize,
                 _ => 0,
             }
         };
@@ -197,12 +214,22 @@ impl App {
             windows: Vec::new(),
             preview_macro: None,
             engine_dead: false,
+            #[cfg(target_os = "linux")]
+            input_setup: None,
         };
         if app._tray.is_none() {
-            app.toast(
-                Level::Warning,
-                "The notification-area icon could not be created.",
-            );
+            if cfg!(windows) {
+                app.toast(
+                    Level::Warning,
+                    "The notification-area icon could not be created.",
+                );
+            } else {
+                app.toast(
+                    Level::Info,
+                    "This desktop has no notification area (GNOME needs the AppIndicator \
+                     extension), so there is no tray icon.",
+                );
+            }
         }
         if !loaded.notices.is_empty() {
             app.dialog = Some(Dialog::Message {
@@ -408,8 +435,13 @@ impl App {
 
     /// Starts the updated executable and closes this one.
     fn restart_for_update(&mut self, ctx: &egui::Context) {
-        let started = std::env::current_exe()
-            .and_then(|exe| std::process::Command::new(exe).arg(instance::AFTER_UPDATE_ARG).spawn());
+        let started = update::exe_path()
+            .ok_or(std::io::ErrorKind::NotFound.into())
+            .and_then(|exe| {
+                std::process::Command::new(exe)
+                    .arg(instance::AFTER_UPDATE_ARG)
+                    .spawn()
+            });
         match started {
             Ok(_) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Err(e) => self.toast(
@@ -909,7 +941,7 @@ impl App {
         ui.label(weak("Game window"));
         let selected = self.status.target.clone();
         let text = match &selected {
-            Some(t) => format!("{} · PID {}", t.title, t.pid),
+            Some(t) => format!("{}{}", t.title, pid_text(t.pid)),
             None => "Not selected".to_string(),
         };
         // A Roblox window was found but not chosen yet: leave room for the
@@ -930,10 +962,10 @@ impl App {
                 for w in &self.windows {
                     let is_sel = selected.as_ref().is_some_and(|t| t.hwnd == w.hwnd);
                     let label = format!(
-                        "{}{} · PID {}",
+                        "{}{}{}",
                         if w.is_roblox { "" } else { "[other] " },
                         w.title,
-                        w.pid
+                        pid_text(w.pid)
                     );
                     if ui.selectable_label(is_sel, label).clicked() {
                         pick = Some(Some(w.target()));
@@ -968,7 +1000,7 @@ impl App {
             let w = self.windows[0].clone();
             if ui
                 .add(theme::primary("Use Roblox window"))
-                .on_hover_text(format!("{} · PID {}", w.title, w.pid))
+                .on_hover_text(format!("{}{}", w.title, pid_text(w.pid)))
                 .clicked()
             {
                 self.runtime.send(Command::SetTarget(Some(w.target())));
@@ -1223,6 +1255,54 @@ impl App {
         keep
     }
 
+    /// Shown while Deepbind has no permission for the input devices.
+    #[cfg(target_os = "linux")]
+    fn access_notice(&mut self, ui: &mut egui::Ui) {
+        use crate::platform::{runtime::InputAccess, setup};
+        if self.input_setup.as_mut().is_some_and(|c| {
+            // Collects the finished process; a failure leaves the notice.
+            !matches!(c.try_wait(), Ok(None))
+        }) {
+            self.input_setup = None;
+        }
+        let problem = match runtime::input_access() {
+            InputAccess::Ok => return,
+            InputAccess::CannotRead => "Deepbind may not read the keyboard and mouse yet.",
+            InputAccess::CannotSend => "Deepbind may not send keys and clicks yet.",
+        };
+        let command = setup::command();
+        theme::callout(ui, theme::WARNING, |ui| {
+            ui.label(bold(problem, 14.0).color(theme::WARNING));
+            ui.label(
+                "Macros do not work until you allow it once, with your administrator password. \
+                 This lets programs you run read your keyboards and mice and send input.",
+            );
+            ui.horizontal_wrapped(|ui| {
+                let waiting = self.input_setup.is_some();
+                if ui
+                    .add_enabled(!waiting, theme::primary("Allow input access"))
+                    .on_hover_text("Installs a udev rule for the user who is logged in.")
+                    .clicked()
+                {
+                    match setup::run_as_admin() {
+                        Ok(child) => self.input_setup = Some(child),
+                        Err(e) => self.toast(
+                            Level::Warning,
+                            format!("The password prompt could not be opened ({e}). Use the command instead."),
+                        ),
+                    }
+                }
+                ui.label(weak("or run in a terminal:"));
+                ui.label(egui::RichText::new(&command).monospace());
+                if ui.button("Copy").clicked() {
+                    ui.ctx().copy_text(command);
+                }
+            });
+        });
+        ui.add_space(6.0);
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
+    }
+
     fn tab_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             for (tab, label) in [
@@ -1289,6 +1369,8 @@ impl eframe::App for App {
                     .inner_margin(egui::Margin::symmetric(14, 8)),
             )
             .show(ctx, |ui| {
+                #[cfg(target_os = "linux")]
+                self.access_notice(ui);
                 self.tab_bar(ui);
                 match self.tab {
                     Tab::Macros => self.macros_tab(ui),
@@ -1327,6 +1409,8 @@ impl eframe::App for App {
 
 /// Starts Deepbind. Returns the process exit code.
 pub fn main_entry() -> i32 {
+    // Remembers the path before an update can replace the file.
+    let _ = update::exe_path();
     let dir = storage::default_dir();
     let log_dir = dir.display().to_string();
     install_panic_hook(dir.clone());
@@ -1334,11 +1418,17 @@ pub fn main_entry() -> i32 {
     let Some(_guard) = instance::acquire(after_update) else {
         return 0;
     };
-    crate::win32::install_keyboard_labels();
+    #[cfg(target_os = "linux")]
+    if let Some(e) = crate::platform::setup::missing_libraries() {
+        dialogs::error_box(0, "Deepbind", &e);
+        return 1;
+    }
+    crate::platform::install_keyboard_labels();
     let loaded = storage::load(&dir);
     let icon = crate::icon::draw_brand_icon(64);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_app_id("deepbind")
             .with_title(instance::WINDOW_TITLE)
             .with_inner_size([1080.0, 720.0])
             .with_min_inner_size([900.0, 600.0])

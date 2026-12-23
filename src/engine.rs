@@ -26,7 +26,8 @@ use crate::input::{Hotkey, Input, Key, Mods, INPUT_SLOTS};
 use std::collections::VecDeque;
 use std::time::Duration;
 
-/// Opaque window identifier (an HWND value on Windows).
+/// Opaque window identifier (an HWND on Windows, an X11 window on
+/// Linux).
 pub type WinId = isize;
 
 /// Primitive operation of a resolved sequence.
@@ -128,6 +129,26 @@ pub enum Verdict {
     Pass,
     /// Swallow the event.
     Block,
+}
+
+/// Inputs the engine may answer with [`Verdict::Block`] right now. On Linux
+/// a device has to be taken over before its events can be held back, so this
+/// is needed ahead of the event itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Swallows {
+    /// Any key or button (a shortcut is being captured).
+    Any,
+    /// These inputs only; empty = everything passes.
+    Only(Vec<Input>),
+}
+
+impl Swallows {
+    pub fn contains(&self, input: Input) -> bool {
+        match self {
+            Swallows::Any => true,
+            Swallows::Only(list) => list.contains(&input),
+        }
+    }
 }
 
 /// Abstraction over the operating system.
@@ -625,6 +646,40 @@ impl Engine {
         self.phys[input.slot()] && !self.blocked[input.slot()]
     }
 
+    /// Inputs whose next press could be kept from the focused application.
+    pub fn swallows(&self, host: &dyn Host) -> Swallows {
+        let nothing = Swallows::Only(Vec::new());
+        if self.capture.is_some() {
+            let own_in_front = self.own_window == 0 || host.foreground() == self.own_window;
+            return if own_in_front {
+                Swallows::Any
+            } else {
+                nothing
+            };
+        }
+        let rule = match self.mode {
+            Mode::Paused => return nothing,
+            Mode::Live => FocusRule::Game,
+            Mode::Test => FocusRule::Own,
+        };
+        if !self.focus_ok(rule, host) {
+            return nothing;
+        }
+        Swallows::Only(
+            self.cfg
+                .macros
+                .iter()
+                .filter(|m| !m.pass_through)
+                .filter_map(|m| m.trigger.map(Hotkey::input))
+                .collect(),
+        )
+    }
+
+    /// Whether the user is physically holding `input`.
+    pub fn physically_down(&self, input: Input) -> bool {
+        self.phys[input.slot()]
+    }
+
     /// Processes one low-level input event and decides whether it may reach
     /// the focused application. Never sends input itself: releases caused by
     /// a cancellation are queued and sent by the next [`Engine::poll`].
@@ -1036,7 +1091,10 @@ impl Engine {
         self.flush(host);
         self.message(
             Level::Error,
-            format!("Windows rejected the generated input ({err}). The sequence was cancelled."),
+            format!(
+                "{} rejected the generated input ({err}). The sequence was cancelled.",
+                if cfg!(windows) { "Windows" } else { "Linux" }
+            ),
         );
     }
 }
@@ -1461,6 +1519,31 @@ mod tests {
         press(&mut e, &mut h, Input::Key(Key::F12));
         assert_eq!(e.mode(), Mode::Paused);
         assert!(e.emergency_latched());
+    }
+
+    #[test]
+    fn swallows_only_what_the_current_state_can_block() {
+        let nothing = Swallows::Only(Vec::new());
+        let mut passing = uppercut(3);
+        passing.trigger = Some(Hotkey::plain(Input::MOUSE4));
+        passing.pass_through = true;
+        let (mut e, mut h) = live_engine(vec![uppercut(2), passing]);
+        assert_eq!(e.swallows(&h), Swallows::Only(vec![Input::MOUSE5]));
+        h.fg = OTHER;
+        assert_eq!(e.swallows(&h), nothing);
+        h.fg = GAME;
+        e.handle(Command::SetMode(Mode::Paused), &mut h);
+        assert_eq!(e.swallows(&h), nothing);
+        // A capture takes everything, but only in Deepbind's own window.
+        e.handle(Command::SetOwnWindow(OWN), &mut h);
+        let start = Command::StartCapture {
+            token: 1,
+            kind: CaptureKind::Combo,
+        };
+        e.handle(start, &mut h);
+        assert_eq!(e.swallows(&h), nothing);
+        h.fg = OWN;
+        assert_eq!(e.swallows(&h), Swallows::Any);
     }
 
     #[test]

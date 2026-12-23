@@ -2,9 +2,9 @@
 
 ## Objective and current state
 
-Deepbind is a Windows 11 x64 desktop app (Rust, egui/eframe) that runs configurable manual PvP macros
+Deepbind is a Windows 11 and Linux x64 desktop app (Rust, egui/eframe) that runs configurable manual PvP macros
 for Deepwoken (Roblox). It only acts while the selected Roblox window is in front, and only through
-`SendInput` and low-level hooks.
+`SendInput` and low-level hooks (Windows) or evdev and uinput (Linux).
 
 **Current release: v1.3.1** (`main` = tag `v1.3.1`, commit `3c83dc0`). The user confirmed that
 automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
@@ -34,6 +34,25 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
   respected while the window stays selected.
 - **CI:** `build.yml` builds, tests and checks the icon on every push. `release.yml` publishes a
   release on `v*` tags, and can be re-run for an existing tag with workflow_dispatch (input `tag`).
+
+## Linux support (unreleased)
+
+- `src/linux/` mirrors the functions of `src/win32/`; the UI uses either through `crate::platform`.
+  `src/win32/` was not changed.
+- **Input:** `devices.rs` reads `/dev/input/event*` and sends through two uinput devices. A device is
+  grabbed only while `Engine::swallows` says one of its inputs may have to be blocked, and only while
+  nothing is held on it, so keys cannot get stuck and a hang outside the game cannot lock the input.
+- **Threads:** the engine thread never talks to the X server; `x11::Watcher` publishes the active
+  window, open windows and layout changes.
+- **Windows and focus:** X11/XWayland only. Wayland has no API for this, so Sober must run with
+  `--nosocket=wayland` (README).
+- **Keys:** `keymap.rs` gives the layout-based virtual keys of Windows. Xorg gives new keyboards the
+  default layout and overwrites `_XKB_RULES_NAMES`, so the layout is read before the virtual keyboard is
+  created and then set on it.
+- **Permissions:** `deepbind --setup-input` installs the udev rule (`packaging/linux/`).
+- **Tested** in a QEMU VM with emulated USB devices, xev as the game. **Not tested:** Sober, a real
+  Wayland desktop, physical devices, the pkexec prompt. Sober's window class is assumed to be
+  `org.vinegarhq.Sober` or `sober`.
 
 ## Pending / unverified
 
@@ -72,7 +91,7 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 | `src/ui/macros.rs` | Macro list, "+ New" grouped menu, step editor |
 | `src/ui/binds.rs` | Game binds tab |
 | `build.rs` | Generates the icon/manifest/version resource; embeds it with `windres` (GNU only). `DEEPBIND_REQUIRE_RESOURCES=1` makes a missing icon fail the build |
-| `.github/workflows/build.yml`, `release.yml` | CI build/test/icon check; tag-triggered release with `deepbind.exe` + `deepbind.ico` |
+| `.github/workflows/build.yml`, `release.yml` | CI build/test/icon check; tag-triggered release with `deepbind.exe`, `deepbind.ico` and the Linux files, published together |
 | `README.md`, `CHANGELOG.md` | User docs (macro table, Updates, Detect Roblox); release notes source |
 | `tests/scenarios.rs`, `tests/win32_smoke.rs` | Integration tests (run on the Windows CI runner) |
 
@@ -103,9 +122,9 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
   PowerShell (`git fetch origin main`, `git tag vX.Y.Z origin/main`, `git push origin vX.Y.Z`).
   Pushing commits to the branch and to `main` works.
 - **Branch:** develop on `claude/brave-rubin-od2gjg`, then fast-forward `main` after CI passes.
-- **Local checks:** Linux builds fail (the Windows crates don't compile on Linux). Cross-check with
+- **Local checks:** `cargo test` runs on Linux. Cross-check Windows with
   `cargo build/test --no-run --target x86_64-pc-windows-gnu` (needs `gcc-mingw-w64-x86-64`).
-  Tests only really run on the Windows CI runner (Wine crashes).
+  The Windows tests only really run on the Windows CI runner (Wine crashes).
 - **Templates:** game input sequences must not be guessed. Ask the user (wiki text or tested
   sequences). Timings are starting values for the user to adjust in Test mode.
 - **Language:** the user writes in Portuguese (pt-PT). The UI, docs and commits are in English.

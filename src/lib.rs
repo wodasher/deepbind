@@ -1,20 +1,28 @@
-//! Deepbind: configurable manual PvP macros for Deepwoken on Windows.
+//! Deepbind: configurable manual PvP macros for Deepwoken on Windows and Linux.
 //!
 //! The library holds everything that can be tested without a window:
 //! inputs and hotkeys, hotkey capture, the macro engine, profiles and
-//! persistence. The Windows runtime (hooks, `SendInput`, tray) and the
-//! egui interface live in `win32` and `ui`.
+//! persistence. The system integration (reading and sending input, windows,
+//! tray, dialogs) lives in `win32` and `linux`, which offer the same
+//! functions; the egui interface in `ui` uses them through `platform`.
 
 pub mod capture;
 pub mod engine;
 pub mod input;
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod profile;
 pub mod storage;
 pub mod update;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub mod ui;
 #[cfg(windows)]
 pub mod win32;
+
+#[cfg(target_os = "linux")]
+pub use linux as platform;
+#[cfg(windows)]
+pub use win32 as platform;
 
 /// Application icon artwork and state colours.
 pub mod icon {

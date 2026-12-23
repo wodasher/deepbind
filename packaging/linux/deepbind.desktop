@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Deepbind
+Comment=Manual PvP macros for Deepwoken
+Exec=deepbind
+Icon=deepbind
+Categories=Utility;Game;
+StartupWMClass=deepbind

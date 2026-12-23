@@ -1,13 +1,17 @@
 // No console window in any build.
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn main() {
+    #[cfg(target_os = "linux")]
+    if std::env::args().any(|a| a == deepbind::linux::setup::SETUP_ARG) {
+        std::process::exit(deepbind::linux::setup::run());
+    }
     std::process::exit(deepbind::ui::main_entry());
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn main() {
-    eprintln!("Deepbind runs on Windows only.");
+    eprintln!("Deepbind runs on Windows and Linux only.");
     std::process::exit(1);
 }

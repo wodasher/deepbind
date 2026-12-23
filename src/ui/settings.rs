@@ -4,7 +4,7 @@ use super::theme::{self, bold, weak};
 use super::{App, CaptureTarget, GlobalKind};
 use crate::profile::GlobalHotkeys;
 use crate::storage;
-use crate::win32::{dialogs, runtime};
+use crate::platform::{dialogs, runtime};
 use eframe::egui::{self, vec2};
 
 /// Explanation shown on first start (and on request from Settings).
@@ -87,7 +87,7 @@ impl App {
         theme::section(ui, "Input check");
         let s = runtime::hook_stats();
         ui.label(weak(
-            "What Deepbind's keyboard and mouse hooks received since it started. Press a few keys \
+            "What Deepbind received from the keyboard and mouse since it started. Press a few keys \
              anywhere: the keyboard count should go up. Only counts are kept, never which keys.",
         ));
         egui::Grid::new("input_check").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
@@ -95,7 +95,7 @@ impl App {
             ui.label(bold(s.keyboard_device.to_string(), 13.5));
             ui.end_row();
             ui.label("Keys sent by other programs")
-                .on_hover_text("For example Razer Synapse or other device software, macro tools or on-screen keyboards.");
+                .on_hover_text("For example Razer Synapse, input-remapper or other device software, macro tools or on-screen keyboards.");
             ui.label(bold(s.keyboard_software.to_string(), 13.5));
             ui.end_row();
             ui.label("Mouse button events");
@@ -108,14 +108,18 @@ impl App {
                 None => "none yet".to_string(),
             });
             ui.end_row();
-            ui.label("Hook reconnections")
-                .on_hover_text("Times Deepbind reinstalled its hooks because Windows stopped sending them input.");
+            ui.label("Reconnections")
+                .on_hover_text("Times Deepbind reconnected to the keyboard and mouse because it had stopped receiving input.");
             ui.label(s.repairs.to_string());
             ui.end_row();
         });
         if ui
-            .button("Reconnect input hooks")
-            .on_hover_text("Reinstalls the keyboard and mouse hooks. Deepbind also does this by itself when needed.")
+            .button("Reconnect input")
+            .on_hover_text(if cfg!(windows) {
+                "Reinstalls the keyboard and mouse hooks. Deepbind also does this by itself when needed."
+            } else {
+                "Opens the keyboards and mice again and reads the keyboard layout. New devices are found without this."
+            })
             .clicked()
         {
             self.runtime.repair_hooks();
@@ -154,7 +158,7 @@ impl App {
                         .changed();
                     changed |= ui
                         .checkbox(&mut s.show_all_windows, "List all windows in the game-window picker")
-                        .on_hover_text("For testing with another application, e.g. Notepad. Roblox windows are always listed.")
+                        .on_hover_text("For testing with another application, e.g. a text editor. Roblox windows are always listed.")
                         .changed();
                     ui.horizontal(|ui| {
                         ui.label("Interface zoom");
@@ -167,7 +171,7 @@ impl App {
                         let hi = (storage::ZOOM_MAX * 100.0) as i32;
                         let r = ui
                             .add(egui::Slider::new(&mut pct, lo..=hi).step_by(10.0).suffix(" %"))
-                            .on_hover_text("Applied when you release the mouse button. On top of the Windows display scale. Ctrl + / Ctrl − also work.");
+                            .on_hover_text("Applied when you release the mouse button. On top of the system display scale. Ctrl + / Ctrl − also work.");
                         if r.dragged() {
                             self.zoom_drag = Some(pct);
                         } else {
@@ -208,24 +212,35 @@ impl App {
                     ui.label(format!("Version {}", env!("CARGO_PKG_VERSION")));
                     ui.add_space(4.0);
                     ui.label(
-                        "Deepbind is an external Windows application for manual PvP macros. Each physical press \
+                        "Deepbind is an external application for manual PvP macros. Each physical press \
                          of a trigger runs at most one finite sequence of key and mouse events while the selected \
                          Roblox window is in front.",
                     );
                     ui.add_space(4.0);
                     ui.label(bold("What it does not do", 14.0));
+                    ui.label(if cfg!(windows) {
+                        "It only uses public Windows APIs (low-level keyboard and mouse hooks and SendInput)."
+                    } else {
+                        "It only uses public Linux interfaces (evdev to read the keyboard and mouse, uinput to \
+                         send keys and clicks, and X11 to see which window is in front)."
+                    });
                     ui.label(
-                        "It only uses public Windows APIs (low-level keyboard and mouse hooks and SendInput). \
-                         It does not inject code into Roblox, read or write game memory, use drivers, touch \
+                        "It does not inject code into Roblox, read or write game memory, use drivers, touch \
                          network traffic, read the screen, detect opponents, parry automatically or run \
                          autonomous loops, and it never stores what you type.",
                     );
                     ui.add_space(4.0);
                     ui.label(bold("Limitations", 14.0));
+                    ui.label(if cfg!(windows) {
+                        "If Roblox runs as administrator, Windows blocks input from a normal application (run \
+                         both at the same level)."
+                    } else {
+                        "On Wayland the game window is only found when it runs through XWayland (see the \
+                         README for Sober). While a macro that hides its trigger from the game is on and the \
+                         game is in front, that mouse or keyboard goes through Deepbind's virtual device."
+                    });
                     ui.label(
-                        "The game may ignore or treat generated input differently from physical input. If \
-                         Roblox runs as administrator, Windows blocks input from a normal application (run \
-                         both at the same level). Timings are starting values and are not guaranteed for any \
+                        "The game may ignore or treat generated input differently from physical input. Timings are starting values and are not guaranteed for any \
                          weapon, animation or game version. Deepbind is not affiliated with Roblox or Deepwoken.",
                     );
                     ui.add_space(8.0);

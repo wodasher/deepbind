@@ -1529,8 +1529,10 @@ mod tests {
 
     #[test]
     fn every_template_resolves_except_missing_mantra_slot() {
-        let mut binds = GameBinds::default();
-        binds.flow_state = Some(Input::Key(Key::F));
+        let binds = GameBinds {
+            flow_state: Some(Input::Key(Key::F)),
+            ..GameBinds::default()
+        };
         for t in Template::ALL {
             let mut m = t.build();
             let c = check_sequence(&m, &binds);
