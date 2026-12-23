@@ -6,7 +6,8 @@ Deepbind is a Windows 11 and Linux x64 desktop app (Rust, egui/eframe) that runs
 for Deepwoken (Roblox). It only acts while the selected Roblox window is in front, and only through
 `SendInput` and low-level hooks (Windows) or evdev and uinput (Linux).
 
-**Current release: v1.3.1** (`main` = tag `v1.3.1`, commit `3c83dc0`). The user confirmed that
+**Next release: v1.4.0** (Linux support), prepared; the user still has to push the tag `v1.4.0`.
+**Current release: v1.3.1** (tag `v1.3.1`, commit `3c83dc0`). The user confirmed that
 automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 
 ## Done (v1.2.3 → v1.3.1)
@@ -35,7 +36,7 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 - **CI:** `build.yml` builds, tests and checks the icon on every push. `release.yml` publishes a
   release on `v*` tags, and can be re-run for an existing tag with workflow_dispatch (input `tag`).
 
-## Linux support (unreleased)
+## Linux support (v1.4.0)
 
 - `src/linux/` mirrors the functions of `src/win32/`; the UI uses either through `crate::platform`.
   `src/win32/` was not changed.
