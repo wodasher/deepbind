@@ -44,9 +44,13 @@ In v1.2.2, Roll Cancel and Uppercut can share Mouse 4. In the example below, onl
 
 ## Download
 
-Get `deepbind.exe` from the [Releases](../../releases) page. It is a single file with no installer
-and no extra DLLs: put it anywhere and double-click it. Windows SmartScreen may warn about an
-unrecognised app because the exe is not code-signed. See [CHANGELOG.md](CHANGELOG.md) for what changed
+**Windows:** get `deepbind-setup.exe` from the [Releases](../../releases) page and run it. It installs
+Deepbind for your user in `%LOCALAPPDATA%\Programs\Deepbind`, without administrator rights, and adds
+shortcuts. Remove it in **Settings → Apps → Installed apps**; profiles and settings are kept.
+
+If you prefer no installation, get `deepbind.exe` instead: a single file you can put anywhere. Both use
+the same profiles and update themselves. Windows SmartScreen may warn about an unrecognised app because
+the files are not code-signed. See [CHANGELOG.md](CHANGELOG.md) for what changed
 in each version.
 
 **Linux:** see [Linux](#linux) below.
@@ -224,11 +228,13 @@ it is detected again.
 
 ## Updates
 
-With **Settings & about → Updates → Update automatically** on (the default), Deepbind checks the
-latest release on GitHub when it starts. If it is newer, the executable for your system is downloaded and put
-in place of the running one (on Windows the old file is kept as `deepbind.exe.old` until the next start),
-and Deepbind offers to restart. **Check now** checks at any time. Profiles and settings are kept. Keep
-`deepbind.exe` in a folder you can write to (not `Program Files`), or the update cannot be installed.
+With **Settings & about → Updates → Update automatically** on (the default), Deepbind checks the latest
+release on GitHub when it starts and every 4 hours while it is open. If it is newer, the executable for
+your system is downloaded, compared with the SHA-256 that GitHub publishes for it, and put in place of
+the running one (on Windows the old file is kept as `deepbind.exe.old` until the next start), and
+Deepbind offers to restart. **Check now** checks at any time. Profiles and settings are kept. The
+installer uses a folder where this works; if you use the single file, keep `deepbind.exe` in a folder you
+can write to (not `Program Files`), or the update cannot be installed.
 
 ## Data
 

@@ -23,6 +23,9 @@ use crate::platform::{dialogs, instance};
 use crate::update;
 use eframe::egui::{self, Align, Color32, Layout, RichText};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use theme::{bold, weak};
 
@@ -85,7 +88,7 @@ enum Dialog {
 /// State of the automatic update check.
 enum UpdateState {
     Idle,
-    Checking(std::sync::mpsc::Receiver<update::Outcome>),
+    Checking,
     Done(update::Outcome),
 }
 
@@ -121,6 +124,10 @@ pub struct App {
     /// Zoom slider value while it is being dragged (applied on release).
     zoom_drag: Option<i32>,
     update: UpdateState,
+    /// Results of the update checks, which run on their own threads.
+    update_results: (Sender<update::Outcome>, Receiver<update::Outcome>),
+    /// The setting "Update automatically", for the background thread.
+    auto_update: Arc<AtomicBool>,
     /// Last scan for a Roblox window (automatic detection).
     roblox_scan: Option<Instant>,
     engine_dead: bool,
@@ -193,6 +200,8 @@ impl App {
             applied_zoom: loaded.config.settings.zoom,
             zoom_drag: None,
             update: UpdateState::Idle,
+            update_results: std::sync::mpsc::channel(),
+            auto_update: Arc::default(),
             roblox_scan: None,
             cfg: loaded.config,
             runtime,
@@ -242,9 +251,7 @@ impl App {
             app.changed();
         }
         update::remove_previous();
-        if app.cfg.settings.auto_update {
-            app.check_for_update(&cc.egui_ctx);
-        }
+        app.start_auto_update(&cc.egui_ctx);
         app.selected = app.cfg.active().macros.first().map(|m| m.id);
         app.refresh_windows();
         app.sync_engine();
@@ -394,10 +401,10 @@ impl App {
 
     /// Checks GitHub in the background and installs a newer release.
     fn check_for_update(&mut self, ctx: &egui::Context) {
-        if matches!(self.update, UpdateState::Checking(_)) {
+        if matches!(self.update, UpdateState::Checking) {
             return;
         }
-        let (tx, rx) = std::sync::mpsc::channel();
+        let tx = self.update_results.0.clone();
         let ctx = ctx.clone();
         let started = std::thread::Builder::new()
             .name("update".into())
@@ -406,20 +413,49 @@ impl App {
                 ctx.request_repaint();
             });
         self.update = match started {
-            Ok(_) => UpdateState::Checking(rx),
+            Ok(_) => UpdateState::Checking,
             Err(e) => UpdateState::Done(update::Outcome::Failed(e.to_string())),
         };
     }
 
+    /// Checks now and then every few hours, while the setting is on and until
+    /// an update is installed. On its own thread, because the interface does
+    /// not run while the window is hidden.
+    fn start_auto_update(&mut self, ctx: &egui::Context) {
+        let on = self.cfg.settings.auto_update;
+        self.auto_update.store(on, Ordering::Relaxed);
+        if on {
+            self.check_for_update(ctx);
+        }
+        let (tx, ctx) = (self.update_results.0.clone(), ctx.clone());
+        let enabled = self.auto_update.clone();
+        let _ = std::thread::Builder::new()
+            .name("auto-update".into())
+            .spawn(move || loop {
+                std::thread::sleep(update::CHECK_INTERVAL);
+                if !enabled.load(Ordering::Relaxed) {
+                    continue;
+                }
+                let outcome = update::check_and_install();
+                let installed = matches!(outcome, update::Outcome::Installed(_));
+                if tx.send(outcome).is_err() {
+                    return;
+                }
+                ctx.request_repaint();
+                if installed {
+                    return;
+                }
+            });
+    }
+
     fn pull_update(&mut self) {
-        let UpdateState::Checking(rx) = &self.update else {
+        let Ok(outcome) = self.update_results.1.try_recv() else {
             return;
         };
-        let outcome = match rx.try_recv() {
-            Ok(o) => o,
-            Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(_) => update::Outcome::Failed("the update check stopped".into()),
-        };
+        if matches!(self.update, UpdateState::Done(update::Outcome::Installed(_))) {
+            // Already announced.
+            return;
+        }
         if let update::Outcome::Installed(v) = &outcome {
             if self.dialog.is_none() {
                 self.dialog = Some(Dialog::UpdateReady { version: v.clone() });
@@ -457,25 +493,29 @@ impl App {
         if ui
             .checkbox(&mut on, "Update automatically")
             .on_hover_text(format!(
-                "On start, checks the releases of github.com/{} and installs a newer version. It is used after a restart.",
+                "On start and every few hours, checks the releases of github.com/{} and installs a newer version. It is used after a restart.",
                 update::REPO
             ))
             .changed()
         {
             self.cfg.settings.auto_update = on;
+            self.auto_update.store(on, Ordering::Relaxed);
             self.changed();
         }
         ui.horizontal(|ui| {
-            let checking = matches!(self.update, UpdateState::Checking(_));
+            let can_check = !matches!(
+                self.update,
+                UpdateState::Checking | UpdateState::Done(update::Outcome::Installed(_))
+            );
             if ui
-                .add_enabled(!checking, egui::Button::new("Check now"))
+                .add_enabled(can_check, egui::Button::new("Check now"))
                 .clicked()
             {
                 self.check_for_update(ui.ctx());
             }
             let text = match &self.update {
                 UpdateState::Idle => format!("Version {}", env!("CARGO_PKG_VERSION")),
-                UpdateState::Checking(_) => "Checking…".to_string(),
+                UpdateState::Checking => "Checking…".to_string(),
                 UpdateState::Done(update::Outcome::UpToDate) => {
                     format!("Version {} is the latest.", env!("CARGO_PKG_VERSION"))
                 }

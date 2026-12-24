@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Installer for Windows** (`deepbind-setup.exe`): installs for your user without administrator rights, with Start menu and desktop shortcuts and an entry in **Installed apps**. Existing profiles are kept, and automatic updates work as before. `deepbind.exe` is still available as a single file.
+
+### Changed
+
+- Automatic updates also check every 4 hours while Deepbind is open, not only on start.
+- A downloaded update is compared with the SHA-256 published by GitHub before it is installed.
+
 ## v1.4.0 — 2026-12-23
 
 ### Added

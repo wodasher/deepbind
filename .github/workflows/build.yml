@@ -37,10 +37,23 @@ jobs:
           echo "Icon: $ico"
           test -n "$ico"
 
+      - name: Installer
+        run: |
+          choco install nsis -y --no-progress
+          packaging\windows\package.ps1 -Exe target\$env:TARGET\release\deepbind.exe
+
+      - name: Test the installer
+        run: packaging\windows\test-installer.ps1 -Exe target\$env:TARGET\release\deepbind.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: deepbind
           path: target/${{ env.TARGET }}/release/deepbind.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepbind-setup
+          path: dist/deepbind-setup.exe
 
   linux:
     # The oldest supported Ubuntu, so that the executable also runs on

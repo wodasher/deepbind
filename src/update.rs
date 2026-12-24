@@ -1,16 +1,21 @@
 //! Automatic updates from the GitHub releases of the repository.
 //!
-//! On start (if enabled) Deepbind asks GitHub for the latest release. When
-//! its version is newer, the release's executable for this system is
-//! downloaded and put in place of the running one. On Windows the old file
+//! On start and every few hours (if enabled) Deepbind asks GitHub for the
+//! latest release. When its version is newer, the release's executable for
+//! this system is downloaded, checked against its SHA-256 and put in place of the running one. On Windows the old file
 //! is kept as `<name>.old` and deleted on the next start. The new version
 //! runs after a restart.
 
+use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 /// GitHub repository the releases come from.
 pub const REPO: &str = "wodasher/deepbind";
+
+/// Time between two automatic checks while Deepbind is open.
+pub const CHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
 
 /// Name of the executable for this system in a release.
 pub const ASSET: &str = if cfg!(windows) {
@@ -50,21 +55,32 @@ pub fn is_newer(tag: &str, current: &str) -> bool {
 pub struct Release {
     pub version: String,
     pub exe_url: String,
+    /// `sha256:<hex>` as published by GitHub.
+    pub digest: Option<String>,
+}
+
+/// Whether `bytes` are the file GitHub describes. Without a digest, or with
+/// an unknown kind, there is nothing to compare.
+pub fn matches_digest(bytes: &[u8], digest: Option<&str>) -> bool {
+    let Some(expected) = digest.and_then(|d| d.strip_prefix("sha256:")) else {
+        return true;
+    };
+    format!("{:x}", Sha256::digest(bytes)).eq_ignore_ascii_case(expected)
 }
 
 /// Reads the GitHub "latest release" JSON. `None` if it has no `asset`.
 pub fn parse_latest(json: &[u8], asset: &str) -> Result<Option<Release>, String> {
     let v: serde_json::Value = serde_json::from_slice(json).map_err(|e| e.to_string())?;
     let tag = v["tag_name"].as_str().ok_or("the release has no tag")?;
-    let url = v["assets"].as_array().and_then(|assets| {
-        assets
-            .iter()
-            .find(|a| a["name"].as_str() == Some(asset))
-            .and_then(|a| a["browser_download_url"].as_str())
-    });
-    Ok(url.map(|u| Release {
-        version: tag.trim_start_matches(['v', 'V']).to_string(),
-        exe_url: u.to_string(),
+    let file = v["assets"]
+        .as_array()
+        .and_then(|assets| assets.iter().find(|a| a["name"].as_str() == Some(asset)));
+    Ok(file.and_then(|a| {
+        Some(Release {
+            version: tag.trim_start_matches(['v', 'V']).to_string(),
+            exe_url: a["browser_download_url"].as_str()?.to_string(),
+            digest: a["digest"].as_str().map(str::to_string),
+        })
     }))
 }
 
@@ -86,6 +102,7 @@ mod platform {
     use crate::platform::http;
     use std::fs;
     use std::path::Path;
+    use std::sync::Mutex;
 
     fn sibling(exe: &Path, suffix: &str) -> PathBuf {
         let mut name = exe.file_name().unwrap_or_default().to_os_string();
@@ -101,10 +118,20 @@ mod platform {
         }
     }
 
-    /// Checks GitHub and installs a newer release.
+    /// Checks GitHub and installs a newer release. Once one is installed,
+    /// nothing more happens until the restart.
     pub fn check_and_install() -> Outcome {
+        // Also keeps an automatic and a manual check from overlapping.
+        static INSTALLED: Mutex<Option<String>> = Mutex::new(None);
+        let mut installed = INSTALLED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(v) = &*installed {
+            return Outcome::Installed(v.clone());
+        }
         match run() {
-            Ok(Some(v)) => Outcome::Installed(v),
+            Ok(Some(v)) => {
+                *installed = Some(v.clone());
+                Outcome::Installed(v)
+            }
             Ok(None) => Outcome::UpToDate,
             Err(e) => Outcome::Failed(e),
         }
@@ -129,6 +156,9 @@ mod platform {
         let magic: &[u8] = if cfg!(windows) { b"MZ" } else { b"\x7fELF" };
         if bytes.len() < 1024 * 1024 || !bytes.starts_with(magic) {
             return Err("the downloaded file is not a Deepbind executable".into());
+        }
+        if !matches_digest(&bytes, release.digest.as_deref()) {
+            return Err("the download is damaged (its SHA-256 is wrong). Try again later.".into());
         }
         install(&bytes)?;
         Ok(Some(release.version))
@@ -200,22 +230,32 @@ mod tests {
             {"name":"deepbind.ico","browser_download_url":"https://x/ico"},
             {"name":"deepbind-linux-x86_64.tar.gz","browser_download_url":"https://x/tar"},
             {"name":"deepbind-linux-x86_64","browser_download_url":"https://x/linux"},
-            {"name":"deepbind.exe","browser_download_url":"https://x/exe"}]}"#;
-        for (asset, url) in [
-            ("deepbind.exe", "https://x/exe"),
-            ("deepbind-linux-x86_64", "https://x/linux"),
+            {"name":"deepbind.exe","digest":"sha256:ab","browser_download_url":"https://x/exe"}]}"#;
+        for (asset, url, digest) in [
+            ("deepbind.exe", "https://x/exe", Some("sha256:ab")),
+            ("deepbind-linux-x86_64", "https://x/linux", None),
         ] {
             assert_eq!(
                 parse_latest(json, asset).unwrap(),
                 Some(Release {
                     version: "1.3.0".into(),
-                    exe_url: url.into()
+                    exe_url: url.into(),
+                    digest: digest.map(String::from),
                 })
             );
         }
         let no_exe = br#"{"tag_name":"v1.3.0","assets":[]}"#;
         assert_eq!(parse_latest(no_exe, ASSET).unwrap(), None);
         assert!(parse_latest(b"{}", ASSET).is_err());
+    }
+
+    #[test]
+    fn downloads_are_compared_with_the_published_digest() {
+        let abc = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert!(matches_digest(b"abc", Some(abc)));
+        assert!(!matches_digest(b"abd", Some(abc)));
+        assert!(!matches_digest(b"abc", Some("sha256:")));
+        assert!(matches_digest(b"abc", None));
     }
 
     #[cfg(any(windows, target_os = "linux"))]

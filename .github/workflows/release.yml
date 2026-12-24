@@ -79,6 +79,14 @@ jobs:
           test -n "$ico"
           cp "$ico" deepbind.ico
 
+      - name: Installer
+        run: |
+          choco install nsis -y --no-progress
+          packaging\windows\package.ps1 -Exe target\$env:TARGET\release\deepbind.exe
+
+      - name: Test the installer
+        run: packaging\windows\test-installer.ps1 -Exe target\$env:TARGET\release\deepbind.exe
+
       - uses: actions/download-artifact@v4
         with:
           name: deepbind-linux
@@ -99,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" target/$TARGET/release/deepbind.exe deepbind.ico \
+          gh release create "$TAG" dist/deepbind-setup.exe target/$TARGET/release/deepbind.exe deepbind.ico \
             dist/deepbind-linux-x86_64 dist/deepbind-linux-x86_64.tar.gz \
             --title "Deepbind $TAG" \
             --notes-file notes.md \

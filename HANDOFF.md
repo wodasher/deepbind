@@ -6,8 +6,8 @@ Deepbind is a Windows 11 and Linux x64 desktop app (Rust, egui/eframe) that runs
 for Deepwoken (Roblox). It only acts while the selected Roblox window is in front, and only through
 `SendInput` and low-level hooks (Windows) or evdev and uinput (Linux).
 
-**Next release: v1.4.0** (Linux support), prepared; the user still has to push the tag `v1.4.0`.
-**Current release: v1.3.1** (tag `v1.3.1`, commit `3c83dc0`). The user confirmed that
+**Current release: v1.4.0** (Linux support; tag `v1.4.0`, commit `fa806db`). `main` may be ahead, see
+`## Unreleased` in `CHANGELOG.md`. The user confirmed that
 automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 
 ## Done (v1.2.3 → v1.3.1)
@@ -55,6 +55,15 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
   Wayland desktop, physical devices, the pkexec prompt. Sober's window class is assumed to be
   `org.vinegarhq.Sober` or `sober`.
 
+## Installer and updater
+
+- `packaging/windows/installer.nsi` (NSIS 3) builds `deepbind-setup.exe`: per user, in
+  `%LOCALAPPDATA%\Programs\Deepbind`, because the updater must be able to replace `deepbind.exe`.
+  It refuses to run while Deepbind is open (same mutex as `src/win32/instance.rs`).
+  `package.ps1` builds it, `test-installer.ps1` tests it on the Windows CI runner.
+- The updater looks for the exact asset names `deepbind.exe` and `deepbind-linux-x86_64`; never rename
+  them. It updates installed and single-file copies the same way.
+
 ## Pending / unverified
 
 - The Ankle Cutter, Mayhem and Rising Star timings are untested starting values. Ask the user for
@@ -92,7 +101,7 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 | `src/ui/macros.rs` | Macro list, "+ New" grouped menu, step editor |
 | `src/ui/binds.rs` | Game binds tab |
 | `build.rs` | Generates the icon/manifest/version resource; embeds it with `windres` (GNU only). `DEEPBIND_REQUIRE_RESOURCES=1` makes a missing icon fail the build |
-| `.github/workflows/build.yml`, `release.yml` | CI build/test/icon check; tag-triggered release with `deepbind.exe`, `deepbind.ico` and the Linux files, published together |
+| `.github/workflows/build.yml`, `release.yml` | CI build/test/icon check; tag-triggered release with `deepbind-setup.exe`, `deepbind.exe`, `deepbind.ico` and the Linux files, published together |
 | `README.md`, `CHANGELOG.md` | User docs (macro table, Updates, Detect Roblox); release notes source |
 | `tests/scenarios.rs`, `tests/win32_smoke.rs` | Integration tests (run on the Windows CI runner) |
 
