@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The Windows installer is now a Windows Installer package, `deepbind-setup.msi`, instead of `deepbind-setup.exe`. It installs to the same folder, still without administrator rights, and replaces an installation made with the old one. Profiles and settings are kept.
+
 ## v1.5.0 — 2026-12-24
 
 ### Added

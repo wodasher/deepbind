@@ -44,9 +44,10 @@ In v1.2.2, Roll Cancel and Uppercut can share Mouse 4. In the example below, onl
 
 ## Download
 
-**Windows:** get `deepbind-setup.exe` from the [Releases](../../releases) page and run it. It installs
+**Windows:** get `deepbind-setup.msi` from the [Releases](../../releases) page and run it. It installs
 Deepbind for your user in `%LOCALAPPDATA%\Programs\Deepbind`, without administrator rights, and adds
-shortcuts. Remove it in **Settings → Apps → Installed apps**; profiles and settings are kept.
+shortcuts. Remove it in **Settings → Apps → Installed apps**; profiles and settings are kept. If you used
+`deepbind-setup.exe` from v1.5.0, the new installer replaces that installation.
 
 If you prefer no installation, get `deepbind.exe` instead: a single file you can put anywhere. Both use
 the same profiles and update themselves. Windows SmartScreen may warn about an unrecognised app because

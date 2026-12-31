@@ -1,0 +1,118 @@
+<!-- Windows Installer package (WiX 5), built by package.ps1. Installs for the
+     current user, without administrator rights, into a folder where the
+     automatic update can replace deepbind.exe.
+
+     Silent use: msiexec /i deepbind-setup.msi /qn (add DESKTOPSHORTCUT=0 for
+     no desktop shortcut). Fails with 1603 when Deepbind is running. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <!-- Never change UpgradeCode: it is how a newer package finds this one. -->
+  <Package Name="Deepbind" Manufacturer="Deepbind" Version="$(Version)" Scope="perUser"
+           UpgradeCode="9B0E3A53-6C1D-4F0B-8E57-2D4C7A91F6B8">
+    <SummaryInformation Description="Deepbind installer" />
+    <MajorUpgrade AllowDowngrades="yes" Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Always write deepbind.exe. By default Windows Installer skips a file
+         that is not older than its own, which an automatic update can leave
+         behind; the upgrade would then remove it and install nothing. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <Property Id="DESKTOPSHORTCUT" Value="1" Secure="yes" />
+
+    <Icon Id="deepbind.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="deepbind.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- This value exists since Windows 10. VersionNT stays at 8.1. -->
+    <Property Id="WINDOWSMAJOR">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentMajorVersionNumber" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR WINDOWSMAJOR" Message="Deepbind needs 64-bit Windows 11." />
+
+    <!-- Deepbind is never closed by the installer: it may be holding keys for
+         a macro. Without the Restart Manager, Windows Installer only asks to
+         close it; if it still runs after that, nothing is changed. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <util:CloseApplication Id="CloseDeepbind" Target="deepbind.exe" Property="DEEPBINDRUNNING"
+                           CloseMessage="no" RebootPrompt="no" />
+    <CustomAction Id="RefuseWhileRunning"
+                  Error="Deepbind is running. Close it (also its icon next to the clock: right-click, Exit), then try again." />
+    <InstallExecuteSequence>
+      <Custom Action="RefuseWhileRunning" After="Wix4CloseApplications_X64" Condition="DEEPBINDRUNNING" />
+    </InstallExecuteSequence>
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Deepbind" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Deepbind">
+      <Component Id="App" Directory="INSTALLFOLDER" Guid="5E2B1C7D-0A94-4B7E-9C36-81D5F3A0E4C2">
+        <File Id="deepbind.exe" Name="deepbind.exe" Source="$(Exe)" />
+        <Shortcut Id="MenuShortcut" Directory="ProgramMenuFolder" Name="Deepbind"
+                  Target="[INSTALLFOLDER]deepbind.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\Deepbind" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+
+        <!-- Left by an automatic update. -->
+        <RemoveFile Id="OldExe" Name="deepbind.exe.old" On="uninstall" />
+        <RemoveFile Id="NewExe" Name="deepbind.exe.new" On="uninstall" />
+        <!-- Only if empty. -->
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+
+        <!-- The installer of v1.5.0 (deepbind-setup.exe) used the same folder
+             and shortcuts. Remove its uninstaller and its entry in Installed
+             apps, so that Deepbind is not listed twice. -->
+        <RemoveFile Id="OldUninstaller" Name="uninstall.exe" On="install" />
+        <RemoveRegistryKey Root="HKCU" Action="removeOnInstall"
+                           Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Deepbind" />
+      </Component>
+      <Component Id="Desktop" Directory="INSTALLFOLDER" Guid="C41F8A06-73BE-4D2A-A5F9-06E8B92D17C5"
+                 Condition="DESKTOPSHORTCUT = 1">
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Deepbind"
+                  Target="[INSTALLFOLDER]deepbind.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\Deepbind" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- Welcome, progress and finish pages; repair or remove when this version
+         is already installed. -->
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run Deepbind" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="RunDeepbind" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]deepbind.exe&quot;"
+                  Return="asyncNoWait" />
+    <UI Id="DeepbindUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Condition="NOT Installed" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="RunDeepbind" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Package>
+</Wix>

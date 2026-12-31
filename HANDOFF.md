@@ -58,9 +58,11 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 
 ## Installer and updater
 
-- `packaging/windows/installer.nsi` (NSIS 3) builds `deepbind-setup.exe`: per user, in
+- `packaging/windows/installer.wxs` (WiX 5) builds `deepbind-setup.msi`: per user, in
   `%LOCALAPPDATA%\Programs\Deepbind`, because the updater must be able to replace `deepbind.exe`.
-  It refuses to run while Deepbind is open (same mutex as `src/win32/instance.rs`).
+  It refuses to run while Deepbind is open (any process named `deepbind.exe`).
+  It replaced the NSIS `deepbind-setup.exe` of v1.5.0, which Defender flagged, and removes what that
+  one left. The files are still unsigned.
   `package.ps1` builds it, `test-installer.ps1` tests it on the Windows CI runner.
 - The updater looks for the exact asset names `deepbind.exe` and `deepbind-linux-x86_64`; never rename
   them. It updates installed and single-file copies the same way.
@@ -102,7 +104,7 @@ automatic updates (1.3.0 → 1.3.1) and automatic Roblox detection work.
 | `src/ui/macros.rs` | Macro list, "+ New" grouped menu, step editor |
 | `src/ui/binds.rs` | Game binds tab |
 | `build.rs` | Generates the icon/manifest/version resource; embeds it with `windres` (GNU only). `DEEPBIND_REQUIRE_RESOURCES=1` makes a missing icon fail the build |
-| `.github/workflows/build.yml`, `release.yml` | CI build/test/icon check; tag-triggered release with `deepbind-setup.exe`, `deepbind.exe`, `deepbind.ico` and the Linux files, published together |
+| `.github/workflows/build.yml`, `release.yml` | CI build/test/icon check; tag-triggered release with `deepbind-setup.msi`, `deepbind.exe`, `deepbind.ico` and the Linux files, published together |
 | `README.md`, `CHANGELOG.md` | User docs (macro table, Updates, Detect Roblox); release notes source |
 | `tests/scenarios.rs`, `tests/win32_smoke.rs` | Integration tests (run on the Windows CI runner) |
 
