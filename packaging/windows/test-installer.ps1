@@ -17,10 +17,7 @@ $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 function Check([string]$What, [bool]$Ok) {
     if (-not $Ok) {
         if (Test-Path $log) { Get-Content $log | Select-String 'Uninstall|RemoveReg|Error \d|Return value 3|Executing op: (File|Reg|Product)' | Out-Host }
-        'HKCU:', 'HKLM:' | ForEach-Object {
-            Get-ChildItem "$_\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
-                Where-Object { $_.GetValue('DisplayName') -eq 'Deepbind' } | Out-Host
-        }
+        Entries | Out-Host
         throw "FAILED: $What"
     }
     Write-Host "ok: $What"
@@ -30,8 +27,10 @@ function Msi([string]$Action, [string]$Path, [string]$Extra = '') {
     (Start-Process msiexec.exe "$Action `"$full`" /qn /norestart /l*v `"$log`" $Extra" -Wait -PassThru).ExitCode
 }
 function SameFile { (Get-FileHash "$dir\deepbind.exe").Hash -eq (Get-FileHash $Exe).Hash }
+# Windows Installer registers it in HKLM when run by a full administrator, as
+# on the CI runner, and in HKCU otherwise.
 function Entries {
-    @(Get-ChildItem $uninstall -ErrorAction SilentlyContinue |
+    @(Get-ChildItem $uninstall, $uninstall.Replace('HKCU:', 'HKLM:') -ErrorAction SilentlyContinue |
         Where-Object { $_.GetValue('DisplayName') -eq 'Deepbind' })
 }
 
