@@ -16,7 +16,11 @@ $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 
 function Check([string]$What, [bool]$Ok) {
     if (-not $Ok) {
-        if (Test-Path $log) { Get-Content $log -Tail 150 | Out-Host }
+        if (Test-Path $log) { Get-Content $log | Select-String 'Uninstall|RemoveReg|Error \d|Return value 3|Executing op: (File|Reg|Product)' | Out-Host }
+        'HKCU:', 'HKLM:' | ForEach-Object {
+            Get-ChildItem "$_\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
+                Where-Object { $_.GetValue('DisplayName') -eq 'Deepbind' } | Out-Host
+        }
         throw "FAILED: $What"
     }
     Write-Host "ok: $What"
@@ -27,8 +31,8 @@ function Msi([string]$Action, [string]$Path, [string]$Extra = '') {
 }
 function SameFile { (Get-FileHash "$dir\deepbind.exe").Hash -eq (Get-FileHash $Exe).Hash }
 function Entries {
-    @(Get-ChildItem $uninstall -ErrorAction SilentlyContinue | Get-ItemProperty |
-        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Deepbind' })
+    @(Get-ChildItem $uninstall -ErrorAction SilentlyContinue |
+        Where-Object { $_.GetValue('DisplayName') -eq 'Deepbind' })
 }
 
 New-Item -ItemType Directory -Force $data | Out-Null
@@ -50,14 +54,14 @@ Check 'Start menu shortcut' (Test-Path $menu)
 Check 'desktop shortcut' (Test-Path $desktop)
 $target = (New-Object -ComObject WScript.Shell).CreateShortcut($menu).TargetPath
 Check 'the shortcut starts deepbind.exe' ($target -eq "$dir\deepbind.exe")
-Check 'listed once in Installed apps' ((Entries).Count -eq 1)
+Check 'listed once in Installed apps' (@(Entries).Count -eq 1)
 Check 'the updater can write there' ($null -ne (New-Item "$dir\deepbind.exe.new" -ItemType File))
 
 # An automatic update leaves a file with a higher version than the package's.
 Copy-Item "$env:SystemRoot\System32\PING.EXE" "$dir\deepbind.exe" -Force
 Check 'upgrades' ((Msi '/i' $msi) -eq 0)
 Check 'the upgrade writes deepbind.exe' (SameFile)
-Check 'still listed once' ((Entries).Count -eq 1)
+Check 'still listed once' (@(Entries).Count -eq 1)
 Remove-Item "$dir\deepbind.exe"
 Check 'repairs' ((Msi '/fa' $msi) -eq 0 -and (SameFile))
 
@@ -69,7 +73,7 @@ Start-Sleep -Seconds 1
 Check 'the test program runs' (-not $running.HasExited)
 Check 'refuses to install while Deepbind runs' ((Msi '/i' $oldMsi) -eq 1603)
 Check 'refuses to uninstall while Deepbind runs' ((Msi '/x' $msi) -eq 1603)
-Check 'and changes nothing' ((SameFile) -and (Test-Path $menu) -and (Entries).Count -eq 1)
+Check 'and changes nothing' ((SameFile) -and (Test-Path $menu) -and @(Entries).Count -eq 1)
 Check 'and does not close it' (-not $running.HasExited)
 $running.Kill()
 $running.WaitForExit()
@@ -79,7 +83,7 @@ New-Item "$dir\deepbind.exe.new" -ItemType File -Force | Out-Null
 Check 'uninstalls' ((Msi '/x' $msi) -eq 0)
 Check 'the folder is removed' (-not (Test-Path $dir))
 Check 'the shortcuts are removed' (-not ((Test-Path $menu) -or (Test-Path $desktop)))
-Check 'no longer in Installed apps' ((Entries).Count -eq 0)
+Check 'no longer in Installed apps' (@(Entries).Count -eq 0)
 
 Check 'installs without the desktop shortcut' ((Msi '/i' $msi 'DESKTOPSHORTCUT=0') -eq 0 -and
     (SameFile) -and -not (Test-Path $desktop))
